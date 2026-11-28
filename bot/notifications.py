@@ -127,25 +127,43 @@ class Notifier:
             self._interval = new_value
             self._reschedule_notifier_timer()
 
+    async def _edit_status(self, mess: Message, message: str, photo: Optional[BytesIO] = None) -> bool:
+        """Edit a status message in place. Returns False if it can't be edited (deleted, wrong type) and a new one must be sent."""
+        try:
+            if photo is not None:
+                photo.seek(0)
+                # one request: new photo together with its caption
+                await mess.edit_media(media=InputMediaPhoto(photo, caption=message, parse_mode=ParseMode.MARKDOWN_V2))
+            elif mess.caption:
+                await mess.edit_caption(caption=message, parse_mode=ParseMode.MARKDOWN_V2)
+            else:
+                await mess.edit_text(text=message, parse_mode=ParseMode.MARKDOWN_V2)
+            return True
+        except BadRequest as err:
+            if "not modified" in err.message.lower():
+                return True
+            logger.warning("Status message can't be edited, sending a new one: %s", err.message)
+            return False
+
+    async def _delete_bzz(self) -> None:
+        if self._bzz_mess_id != 0:
+            try:
+                await self._bot.delete_message(self._chat_id, self._bzz_mess_id)
+            except BadRequest as badreq:
+                logger.warning("Failed deleting bzz message \n%s", badreq)
+            self._bzz_mess_id = 0
+
+    async def _send_bzz(self, silent: bool) -> None:
+        await self._delete_bzz()
+        if self._progress_update_message:
+            mes = await self._bot.send_message(self._chat_id, text="Status has been updated\nThis message will be deleted", disable_notification=silent)
+            self._bzz_mess_id = mes.message_id
+
     async def _send_message(self, message: str, silent: bool, group_only: bool = False, manual: bool = False) -> None:
         if not group_only:
             await self._bot.send_chat_action(chat_id=self._chat_id, action=ChatAction.TYPING)
-            if self._status_message and not manual:
-                if self._bzz_mess_id != 0:
-                    try:
-                        await self._bot.delete_message(self._chat_id, self._bzz_mess_id)
-                    except BadRequest as badreq:
-                        logger.warning("Failed deleting bzz message \n%s", badreq)
-                        self._bzz_mess_id = 0
-
-                if self._status_message.caption:
-                    await self._status_message.edit_caption(caption=message, parse_mode=ParseMode.MARKDOWN_V2)
-                else:
-                    await self._status_message.edit_text(text=message, parse_mode=ParseMode.MARKDOWN_V2)
-
-                if self._progress_update_message:
-                    mes = await self._bot.send_message(self._chat_id, text="Status has been updated\nThis message will be deleted", disable_notification=silent)
-                    self._bzz_mess_id = mes.message_id
+            if self._status_message and not manual and await self._edit_status(self._status_message, message):
+                await self._send_bzz(silent)
             else:
                 sent_message = await self._bot.send_message(
                     self._chat_id,
@@ -153,27 +171,22 @@ class Notifier:
                     parse_mode=ParseMode.MARKDOWN_V2,
                     disable_notification=silent,
                 )
-                if not self._status_message and not manual:
+                if not manual:
                     self._status_message = sent_message
 
         for group, message_thread_id in self._notify_groups:
             await self._bot.send_chat_action(chat_id=group, message_thread_id=message_thread_id, action=ChatAction.TYPING)
-            if group in self._groups_status_mesages and not manual:
-                mess = self._groups_status_mesages[group]
-                if mess.caption:
-                    await mess.edit_caption(caption=message, parse_mode=ParseMode.MARKDOWN_V2)
-                else:
-                    await mess.edit_text(text=message, parse_mode=ParseMode.MARKDOWN_V2)
-            else:
-                sent_message = await self._bot.send_message(
-                    chat_id=group,
-                    message_thread_id=message_thread_id,
-                    text=message,
-                    parse_mode=ParseMode.MARKDOWN_V2,
-                    disable_notification=silent,
-                )
-                if group in self._groups_status_mesages or manual:
-                    continue
+            mess = self._groups_status_mesages.get(group)
+            if mess and not manual and await self._edit_status(mess, message):
+                continue
+            sent_message = await self._bot.send_message(
+                chat_id=group,
+                message_thread_id=message_thread_id,
+                text=message,
+                parse_mode=ParseMode.MARKDOWN_V2,
+                disable_notification=silent,
+            )
+            if not manual:
                 self._groups_status_mesages[group] = sent_message
 
     async def _send_photo(self, group_only, manual, message, silent):
@@ -181,23 +194,10 @@ class Notifier:
         with await loop.run_in_executor(self._executors_pool, self._cam_wrap.take_photo) as photo:
             if not group_only:
                 await self._bot.send_chat_action(chat_id=self._chat_id, action=ChatAction.UPLOAD_PHOTO)
-                if self._status_message and not manual:
-                    if self._bzz_mess_id != 0:
-                        try:
-                            await self._bot.delete_message(self._chat_id, self._bzz_mess_id)
-                        except BadRequest as badreq:
-                            logger.warning("Failed deleting bzz message \n%s", badreq)
-                            self._bzz_mess_id = 0
-
-                    # Fixme: check if media in message!
-                    await self._status_message.edit_media(media=InputMediaPhoto(photo))
-                    await self._status_message.edit_caption(caption=message, parse_mode=ParseMode.MARKDOWN_V2)
-
-                    if self._progress_update_message:
-                        mes = await self._bot.send_message(self._chat_id, text="Status has been updated\nThis message will be deleted", disable_notification=silent)
-                        self._bzz_mess_id = mes.message_id
-
+                if self._status_message and not manual and await self._edit_status(self._status_message, message, photo):
+                    await self._send_bzz(silent)
                 else:
+                    photo.seek(0)
                     sent_message = await self._bot.send_photo(
                         self._chat_id,
                         photo=photo,
@@ -205,27 +205,24 @@ class Notifier:
                         parse_mode=ParseMode.MARKDOWN_V2,
                         disable_notification=silent,
                     )
-                    if not self._status_message and not manual:
+                    if not manual:
                         self._status_message = sent_message
 
             for group, message_thread_id in self._notify_groups:
-                photo.seek(0)
                 await self._bot.send_chat_action(chat_id=group, message_thread_id=message_thread_id, action=ChatAction.UPLOAD_PHOTO)
-                if group in self._groups_status_mesages and not manual:
-                    mess = self._groups_status_mesages[group]
-                    await mess.edit_media(media=InputMediaPhoto(photo))
-                    await mess.edit_caption(caption=message, parse_mode=ParseMode.MARKDOWN_V2)
-                else:
-                    sent_message = await self._bot.send_photo(
-                        chat_id=group,
-                        message_thread_id=message_thread_id,
-                        photo=photo,
-                        caption=message,
-                        parse_mode=ParseMode.MARKDOWN_V2,
-                        disable_notification=silent,
-                    )
-                    if group in self._groups_status_mesages or manual:
-                        continue
+                mess = self._groups_status_mesages.get(group)
+                if mess and not manual and await self._edit_status(mess, message, photo):
+                    continue
+                photo.seek(0)
+                sent_message = await self._bot.send_photo(
+                    chat_id=group,
+                    message_thread_id=message_thread_id,
+                    photo=photo,
+                    caption=message,
+                    parse_mode=ParseMode.MARKDOWN_V2,
+                    disable_notification=silent,
+                )
+                if not manual:
                     self._groups_status_mesages[group] = sent_message
 
             photo.close()

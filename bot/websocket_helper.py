@@ -314,7 +314,11 @@ class WebSocketHelper:
         json_message = orjson.loads(ws_message)
 
         if "error" in json_message:
-            logger.warning("Error received from websocket: %s", json_message["error"])
+            if json_message["error"].get("code") == -32601:
+                # e.g. machine.device_power.devices without [power] in moonraker.conf
+                logger.debug("Method not available in Moonraker: %s", json_message["error"])
+            else:
+                logger.warning("Error received from websocket: %s", json_message["error"])
             return
 
         if "id" in json_message:
