@@ -13,7 +13,9 @@ import threading
 import time
 from typing import List, Tuple
 
-from PIL import Image, _webp  # type: ignore
+from datetime import datetime
+
+from PIL import Image, ImageDraw, ImageFont, _webp  # type: ignore
 from assets.ffmpegcv_custom import FFmpegReaderStreamRTCustomInit  # type: ignore
 import ffmpegcv  # type: ignore
 from ffmpegcv import FFmpegReader
@@ -34,6 +36,32 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
+
+
+_STAMP_FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf")
+
+
+def add_timestamp(img: Image.Image) -> Image.Image:
+    """Date and time of the shot in the bottom right corner (white text with a black outline)."""
+    try:
+        text = datetime.now().strftime("%d.%m.%Y %H:%M")
+        size = max(12, img.height // 28)
+        font = None
+        for path in _STAMP_FONTS:
+            try:
+                font = ImageFont.truetype(path, size)
+                break
+            except OSError:
+                continue
+        if font is None:
+            font = ImageFont.load_default(size=size)
+        margin = size // 2
+        stroke = max(1, size // 12)
+        draw = ImageDraw.Draw(img)
+        draw.text((img.width - margin, img.height - margin), text, font=font, anchor="rd", fill="white", stroke_width=stroke, stroke_fill="black")
+    except Exception as ex:  # a missing stamp must never break the photo
+        logger.warning("Failed to draw timestamp: %s", ex)
+    return img
 
 
 def cam_light_toggle(func):
@@ -324,7 +352,7 @@ class Camera:
         return ndaarr
 
     def take_photo(self, ndarr: ndarray = None) -> BytesIO:
-        img = Image.fromarray(ndarr) if ndarr is not None else Image.fromarray(self._take_raw_frame())
+        img = Image.fromarray(ndarr) if ndarr is not None else add_timestamp(Image.fromarray(self._take_raw_frame()))
 
         os_nice(15)
         if img.mode != "RGB":
@@ -681,8 +709,8 @@ class MjpegCamera(Camera):
             if response.is_success and response.headers["Content-Type"] == "image/jpeg":
 
                 if force_rotate:
-                    img = self._rotate_img(Image.open(BytesIO(response.content)).convert("RGB"))
-                    img.save(bio, format="JPEG")
+                    img = add_timestamp(self._rotate_img(Image.open(BytesIO(response.content)).convert("RGB")))
+                    img.save(bio, format="JPEG", quality=90)
                     img.close()
                     del img
                 else:
