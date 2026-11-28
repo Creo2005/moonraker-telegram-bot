@@ -130,6 +130,8 @@ class Camera:
         self._ready_dir: str = config.timelapse.ready_dir
         self._cleanup: bool = config.timelapse.cleanup
         self._lapse_video_width: int = config.timelapse.video_width
+        self._vaapi_device: str = "/dev/dri/renderD128"
+        self._vaapi_ok: bool = config.timelapse.hardware_encoding == "auto" and os.access(self._vaapi_device, os.R_OK | os.W_OK)
         self._photo_timestamp: bool = config.camera.timestamp
 
         self._target_fps: int = 15
@@ -637,7 +639,7 @@ class Camera:
     def _stamp(self, img: Image.Image) -> Image.Image:
         return add_timestamp(img) if self._photo_timestamp else img
 
-    def _ffmpeg_filters(self) -> str:
+    def _orientation_filters(self) -> List[str]:
         vf = []
         if self._flip_vertically:
             vf.append("vflip")
@@ -650,13 +652,30 @@ class Camera:
             vf.append("transpose=2")
         elif rotate == Image.Transpose.ROTATE_180:
             vf.append("hflip,vflip")
-        if self._lapse_video_width > 0:
-            vf.append(f"scale='min(iw,{self._lapse_video_width})':-2")
-        vf.append("format=yuv420p")
-        return ",".join(vf)
+        return vf
+
+    def _encoder_variants(self) -> List[Tuple[str, List[str], List[str]]]:
+        """(name, input options, output options) from the fastest to the most compatible."""
+        width = self._lapse_video_width
+        orient = self._orientation_filters()
+        cpu_scale = [f"scale='min(iw,{width})':-2"] if width > 0 else []
+        variants: List[Tuple[str, List[str], List[str]]] = []
+        if self._vaapi_ok and self._fourcc != "mpeg4":
+            hw_enc = ["-c:v", "h264_vaapi", "-qp", "24"]
+            if not orient:
+                # JPEG decode, scaling and H.264 encode all on the GPU
+                scale = f"scale_vaapi=w='min(iw,{width})':h=-2:format=nv12" if width > 0 else "scale_vaapi=format=nv12"
+                variants.append(("vaapi", ["-hwaccel", "vaapi", "-hwaccel_device", self._vaapi_device, "-hwaccel_output_format", "vaapi"], ["-vf", scale, *hw_enc]))
+            # decode/rotate/scale on the CPU, encode on the GPU
+            variants.append(
+                ("vaapi-encode", ["-init_hw_device", f"vaapi=va:{self._vaapi_device}", "-filter_hw_device", "va"], ["-vf", ",".join(orient + cpu_scale + ["format=nv12", "hwupload"]), *hw_enc])
+            )
+        cpu_codec = ["-c:v", "mpeg4", "-q:v", "4"] if self._fourcc == "mpeg4" else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"]
+        variants.append(("cpu", [], ["-vf", ",".join(orient + cpu_scale + ["format=yuv420p"]), *cpu_codec]))
+        return variants
 
     def _encode_jpegs_ffmpeg(self, frames: List[str], video_filepath: str, fps: int, info_mess: Message, loop) -> None:
-        """Build the time-lapse with ffmpeg directly from the JPEG files (several times faster than decoding them in Python)."""
+        """Build the time-lapse with ffmpeg directly from the JPEG files (GPU via VA-API when available, otherwise CPU)."""
 
         def esc(path: str) -> str:
             return path.replace("'", "'\\''")
@@ -671,28 +690,35 @@ class Camera:
             # the concat demuxer ignores the duration of the very last entry
             fh.write(f"file '{esc(frames[-1])}'\n")
 
-        if self._fourcc == "mpeg4":
-            codec = ["-c:v", "mpeg4", "-q:v", "4"]
-        else:
-            codec = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"]
-        cmd = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-            "-f", "concat", "-safe", "0", "-i", list_path,
-            "-vf", self._ffmpeg_filters(), "-fps_mode", "cfr", "-r", str(fps),
-            *codec, "-movflags", "+faststart", "-progress", "pipe:1", video_filepath,
-        ]
         total = len(frames) + fps * self._last_frame_duration
-        last_update = time.time()
+        errors = []
         try:
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
-                for line in proc.stdout:  # type: ignore
-                    if line.startswith("frame=") and time.time() >= last_update + 10:
-                        last_update = time.time()
-                        with contextlib.suppress(Exception):
-                            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Encoding frames {line.strip()[6:]}/{total}"), loop).result()
-                err = proc.stderr.read()  # type: ignore
-                if proc.wait() != 0:
-                    raise RuntimeError(f"ffmpeg failed: {err.strip()[-500:]}")
+            for name, in_opts, out_opts in self._encoder_variants():
+                cmd = [
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    *in_opts, "-f", "concat", "-safe", "0", "-i", list_path,
+                    *out_opts, "-fps_mode", "cfr", "-r", str(fps),
+                    "-movflags", "+faststart", "-progress", "pipe:1", video_filepath,
+                ]
+                st_time = time.time()
+                last_update = st_time
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                    for line in proc.stdout:  # type: ignore
+                        if line.startswith("frame=") and time.time() >= last_update + 10:
+                            last_update = time.time()
+                            with contextlib.suppress(Exception):
+                                asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Encoding frames {line.strip()[6:]}/{total}"), loop).result()
+                    err = proc.stderr.read()  # type: ignore
+                    ok = proc.wait() == 0
+                if ok and os.path.isfile(video_filepath) and os.path.getsize(video_filepath) > 1024:
+                    logger.info("Time-lapse encoded with %s in %.1f s", name, time.time() - st_time)
+                    return
+                errors.append(f"{name}: {err.strip()[-300:]}")
+                logger.warning("Time-lapse encoder %s failed, trying the next one: %s", name, err.strip()[-300:])
+                if name.startswith("vaapi"):
+                    if name == "vaapi-encode":
+                        self._vaapi_ok = False  # GPU not usable, do not try it again until restart
+            raise RuntimeError("ffmpeg failed: " + " | ".join(errors))
         finally:
             with contextlib.suppress(OSError):
                 os.remove(list_path)
