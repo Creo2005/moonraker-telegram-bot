@@ -1,3 +1,107 @@
+# moonraker-telegram-bot — форк Creo2005
+
+Це форк [nlef/moonraker-telegram-bot](https://github.com/nlef/moonraker-telegram-bot), який автор більше не оновлює.
+Усе, що описано в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki), працює й тут.
+Нижче — тільки те, що змінено або додано у форку.
+
+## Що змінено
+
+**Повідомлення в Telegram**
+- Статус друку — одне повідомлення: фото й текст під ним оновлюються на місці одним запитом.
+- Якщо статус-повідомлення видалити, бот надішле нове, а не перестане оновлювати статус.
+- Прибрано службові повідомлення:
+  - «Klippy changed state to ready»;
+  - підказки «Upload logs to analyzer /logs_upload» і «Send logs to chat /logs» у повідомленнях про помилки.
+  Самі команди `/logs` і `/logs_upload` лишились.
+- На фото в чаті в правому нижньому куті — дата й час знімка (вимикається, див. нижче).
+
+**Таймлапс**
+- Відео збирає ffmpeg напряму з JPEG-кадрів (для MJPEG-камер, тобто crowsnest / ustreamer / mjpg-streamer).
+  На HP Pro Tablet 10 (Atom Z3735F) 100 кадрів 2048×1536 збираються за 16 с замість 56 с.
+- Можна зменшити роздільність відео — ще швидше збирання і менший файл.
+- Кадри й відео більше не накопичуються:
+  - видаляються після відправки відео, а також коли відео завелике для Telegram, відправку вимкнено, збирання впало з помилкою або друк завершився помилкою;
+  - відео лишається тільки якщо воно більше ніде не збереглося (не відправлене і не скопійоване в `copy_finished_timelapse_dir`);
+  - залишки після збоїв і вимкнень живлення, які не змінювались понад добу, видаляються при старті бота.
+
+**Під капотом**
+- python-telegram-bot 22.8, Pillow 13, websockets 17 та інші свіжі залежності (Python 3.10+).
+- Обриви Wi-Fi/DNS пишуться в лог одним рядком замість повного трасування.
+
+## Нові параметри `telegram.conf`
+
+```ini
+[camera]
+# Дата й час знімка на фото в чаті (правий нижній кут). За замовчуванням: true
+timestamp: true
+
+[timelapse]
+# Максимальна ширина відео таймлапсу в пікселях, висота — пропорційно.
+# 0 = як у камери (за замовчуванням). Наприклад 1280 або 1536.
+video_width: 1280
+```
+
+Корисні наявні параметри, щоб бот не засмічував чат:
+
+```ini
+[bot]
+# напряму в Moonraker, без nginx (менше помилок 502/404 у лозі)
+server: localhost:7125
+
+[telegram_ui]
+# без "Printer online on ..." після старту бота
+send_greeting_message: false
+# не закріплювати повідомлення зі статусом
+pin_status_single_message: false
+# без "Status has been updated" після кожного оновлення статусу
+progress_update_message: false
+```
+
+## Встановлення з нуля
+
+```bash
+cd ~
+git clone https://github.com/Creo2005/moonraker-telegram-bot.git
+./moonraker-telegram-bot/scripts/install.sh
+```
+
+Далі налаштування `telegram.conf` — як в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki).
+
+## Перехід з оригінального бота на цей форк
+
+```bash
+cd ~/moonraker-telegram-bot
+git remote set-url origin https://github.com/Creo2005/moonraker-telegram-bot.git
+git fetch origin
+git reset --hard origin/master
+~/moonraker-telegram-bot-env/bin/pip install -r scripts/requirements.txt
+sudo systemctl restart moonraker-telegram-bot
+```
+
+`git reset --hard` прибирає локальні правки коду бота, налаштування в `~/printer_data/config` не зачіпаються.
+
+## Оновлення через Fluidd / Mainsail
+
+У `moonraker.conf` вкажіть форк як джерело оновлень:
+
+```ini
+[update_manager moonraker-telegram-bot]
+type: git_repo
+path: ~/moonraker-telegram-bot
+origin: https://github.com/Creo2005/moonraker-telegram-bot.git
+primary_branch: master
+env: ~/moonraker-telegram-bot-env/bin/python
+requirements: scripts/requirements.txt
+install_script: scripts/install.sh
+```
+
+Після зміни перезапустіть Moonraker: `sudo systemctl restart moonraker`.
+
+---
+
+<details>
+<summary>Оригінальний README</summary>
+
 # moonraker-telegram-bot
 
 ![image](https://user-images.githubusercontent.com/51682059/140623765-3b839b4b-40c2-4f87-8969-6cb609f2c5f1.png)
@@ -61,3 +165,5 @@ https://github.com/meteyou/mainsail
 https://github.com/cadriel/fluidd
 
 ---
+
+</details>

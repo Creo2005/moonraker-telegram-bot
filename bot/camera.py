@@ -130,6 +130,7 @@ class Camera:
         self._ready_dir: str = config.timelapse.ready_dir
         self._cleanup: bool = config.timelapse.cleanup
         self._lapse_video_width: int = config.timelapse.video_width
+        self._photo_timestamp: bool = config.camera.timestamp
 
         self._target_fps: int = 15
         self._limit_fps: bool = False
@@ -356,7 +357,7 @@ class Camera:
         return ndaarr
 
     def take_photo(self, ndarr: ndarray = None) -> BytesIO:
-        img = Image.fromarray(ndarr) if ndarr is not None else add_timestamp(Image.fromarray(self._take_raw_frame()))
+        img = Image.fromarray(ndarr) if ndarr is not None else self._stamp(Image.fromarray(self._take_raw_frame()))
 
         os_nice(15)
         if img.mode != "RGB":
@@ -633,6 +634,9 @@ class Camera:
 
         return video_bytes, res_thumb_bytes, width, height, video_filepath, gcode_name
 
+    def _stamp(self, img: Image.Image) -> Image.Image:
+        return add_timestamp(img) if self._photo_timestamp else img
+
     def _ffmpeg_filters(self) -> str:
         vf = []
         if self._flip_vertically:
@@ -819,7 +823,7 @@ class MjpegCamera(Camera):
             if response.is_success and response.headers["Content-Type"] == "image/jpeg":
 
                 if force_rotate:
-                    img = add_timestamp(self._rotate_img(Image.open(BytesIO(response.content)).convert("RGB")))
+                    img = self._stamp(self._rotate_img(Image.open(BytesIO(response.content)).convert("RGB")))
                     img.save(bio, format="JPEG", quality=90)
                     img.close()
                     del img

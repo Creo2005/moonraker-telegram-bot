@@ -261,6 +261,7 @@ class CameraConfig(ConfigHelper):
         "light_control_timeout",
         "picture_quality",
         "type",
+        "timestamp",
     ]
 
     def __init__(self, config: configparser.ConfigParser):
@@ -282,6 +283,8 @@ class CameraConfig(ConfigHelper):
         self.video_buffer_size: int = self._get_int("video_buffer_size", default=2, above=0)
         self.light_timeout: int = self._get_int("light_control_timeout", default=0, min_value=0)
         self.picture_quality: str = self._get_str("picture_quality", default="high", allowed_values=["low", "high"])
+        # date and time of the shot in the bottom right corner of chat photos
+        self.timestamp: bool = self._get_boolean("timestamp", default=True)
 
 
 class NotifierConfig(ConfigHelper):
