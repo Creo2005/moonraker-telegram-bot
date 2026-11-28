@@ -244,7 +244,7 @@ class Notifier:
 
     # manual notification methods
     def send_error(self, message: str, logs_upload: bool = False) -> None:
-        if logs_upload:
+        if False and logs_upload:  # creo 28.11.2026: без підказки /logs_upload і /logs у помилках
             message += "\nUpload logs to analyzer /logs_upload\nSend logs to chat /logs"
         self._sched.add_job(
             self._send_message,
