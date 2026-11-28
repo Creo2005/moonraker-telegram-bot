@@ -1,127 +1,129 @@
-# moonraker-telegram-bot — форк Creo2005
+# moonraker-telegram-bot — Creo2005 fork
 
-Це форк [nlef/moonraker-telegram-bot](https://github.com/nlef/moonraker-telegram-bot), який автор більше не оновлює.
-Усе, що описано в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki), працює й тут.
-Нижче — тільки те, що змінено або додано у форку.
+**English** | [Українська](README.uk.md)
 
-## Що змінено
+This is a fork of [nlef/moonraker-telegram-bot](https://github.com/nlef/moonraker-telegram-bot), which is no longer maintained by its author.
+Everything described in the [original wiki](https://github.com/nlef/moonraker-telegram-bot/wiki) works here as well.
+Below are only the changes and additions made in this fork.
 
-**Повідомлення в Telegram**
-- Статус друку — одне повідомлення: фото й текст під ним оновлюються на місці одним запитом.
-- Якщо статус-повідомлення видалити, бот надішле нове, а не перестане оновлювати статус.
-- Прибрано службові повідомлення:
-  - «Klippy changed state to ready»;
-  - підказки «Upload logs to analyzer /logs_upload» і «Send logs to chat /logs» у повідомленнях про помилки.
-  Самі команди `/logs` і `/logs_upload` лишились.
-- На фото в чаті в правому нижньому куті — дата й час знімка (вимикається, див. нижче).
+## What's changed
 
-**Таймлапс**
-- Відео збирає ffmpeg напряму з JPEG-кадрів (для MJPEG-камер, тобто crowsnest / ustreamer / mjpg-streamer).
-- На комп'ютерах з графікою Intel відео кодується на відеоядрі через VA-API (декодування JPEG, масштабування і H.264).
-  Якщо відеоядро недоступне — автоматично на процесорі.
-- Час збирання 100 кадрів 2048×1536 на HP Pro Tablet 10 (Atom Z3735F):
+**Telegram messages**
+- Print status is a single message: the photo and the text below it are updated in place with one request.
+- If the status message is deleted, the bot sends a new one instead of silently stopping status updates.
+- Removed service messages:
+  - "Klippy changed state to ready";
+  - the "Upload logs to analyzer /logs_upload" and "Send logs to chat /logs" hints in error messages.
+  The `/logs` and `/logs_upload` commands themselves are still available.
+- Chat photos have the date and time of the shot in the bottom right corner (can be turned off, see below).
 
-  | Як | Час |
+**Time-lapse**
+- The video is built by ffmpeg directly from the JPEG frames (MJPEG cameras: crowsnest / ustreamer / mjpg-streamer).
+- On computers with Intel graphics the video is encoded on the GPU via VA-API (JPEG decoding, scaling and H.264).
+  If the GPU is not available, the CPU is used automatically.
+- Build time for 100 frames of 2048×1536 on an HP Pro Tablet 10 (Atom Z3735F):
+
+  | How | Time |
   |---|---|
-  | Оригінальний бот | 56 с |
-  | Форк, процесор, повна роздільність | 16 с |
-  | Форк, процесор, `video_width: 1536` | 8 с |
-  | Форк, відеоядро, `video_width: 1536` | 4 с |
-- Можна зменшити роздільність відео — ще швидше збирання і менший файл.
-- Кадри й відео більше не накопичуються:
-  - видаляються після відправки відео, а також коли відео завелике для Telegram, відправку вимкнено, збирання впало з помилкою або друк завершився помилкою;
-  - відео лишається тільки якщо воно більше ніде не збереглося (не відправлене і не скопійоване в `copy_finished_timelapse_dir`);
-  - залишки після збоїв і вимкнень живлення, які не змінювались понад добу, видаляються при старті бота.
-- Якщо відео більше за ліміт Telegram (`max_upload_file_size`, 50 МБ для звичайних ботів), бот перекодовує його
-  з меншим бітрейтом, щоб влізло, і надсилає, замість повідомлення «filesize restriction».
+  | Original bot | 56 s |
+  | Fork, CPU, full resolution | 16 s |
+  | Fork, CPU, `video_width: 1536` | 8 s |
+  | Fork, GPU, `video_width: 1536` | 4 s |
+- The video resolution can be reduced for an even faster build and a smaller file.
+- Frames and videos no longer pile up on disk:
+  - they are removed after the video is sent, and also when the video is too big for Telegram, sending is disabled, the build fails or the print ends with an error;
+  - the video is kept only if it is not stored anywhere else (not sent and not copied to `copy_finished_timelapse_dir`);
+  - leftovers after crashes and power loss that have not been touched for a day are removed when the bot starts.
+- If the video is larger than the Telegram limit (`max_upload_file_size`, 50 MB for regular bots), the bot re-encodes it
+  with a lower bitrate so that it fits and sends it, instead of the "filesize restriction" message.
 
-**Під капотом**
-- python-telegram-bot 22.8, Pillow 13, websockets 17 та інші свіжі залежності (Python 3.10+).
-- Обриви Wi-Fi/DNS пишуться в лог одним рядком замість повного трасування.
+**Under the hood**
+- python-telegram-bot 22.8, Pillow 13, websockets 17 and other up-to-date dependencies (Python 3.10+).
+- Wi-Fi/DNS drops are logged as a single line instead of a full traceback.
 
-## Нові параметри `telegram.conf`
+## New `telegram.conf` options
 
 ```ini
 [bot]
-# Ліміт розміру файлів, які бот надсилає в Telegram, МБ. Більший таймлапс перекодовується, щоб влізти.
-# За замовчуванням: 50 для api.telegram.org (ліміт Telegram для ботів), 2000 для власного Bot API сервера (api_url)
+# Size limit for files the bot sends to Telegram, MB. A bigger time-lapse is re-encoded to fit.
+# Default: 50 for api.telegram.org (Telegram limit for bots), 2000 for your own Bot API server (api_url)
 max_upload_file_size: 50
 
 [camera]
-# Дата й час знімка на фото в чаті (правий нижній кут). За замовчуванням: true
+# Date and time of the shot on chat photos (bottom right corner). Default: true
 timestamp: true
 
 [timelapse]
-# Максимальна ширина відео таймлапсу в пікселях, висота — пропорційно.
-# 0 = як у камери (за замовчуванням). Наприклад 1280 або 1536.
+# Maximum width of the time-lapse video in pixels, height is scaled proportionally.
+# 0 = camera resolution (default). For example 1280 or 1536.
 video_width: 1280
-# Кодування на відеоядрі Intel (VA-API): auto — якщо доступне, інакше процесор; off — тільки процесор.
-# За замовчуванням: auto
+# Intel GPU encoding (VA-API): auto = use it when available, otherwise the CPU; off = CPU only.
+# Default: auto
 hardware_encoding: auto
 ```
 
-> **Звідки 50 МБ.** Це ліміт Telegram для ботів, а не для груп чи каналів. Людина може надіслати в групу файл до 2 ГБ
-> (з Premium — до 4 ГБ), а бот через офіційний сервер `api.telegram.org` — тільки до 50 МБ: більший файл Telegram відхиляє.
-> Тому ставити `max_upload_file_size` більше 50 без власного сервера немає сенсу — бот надішле файл, а Telegram його не прийме.
-> Підняти ліміт до 2000 МБ можна лише власним [Telegram Bot API сервером](https://github.com/tdlib/telegram-bot-api)
-> (параметр `api_url` у `[bot]`).
+> **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB
+> to a group (4 GB with Premium), but a bot using the official `api.telegram.org` server can only send up to 50 MB: Telegram rejects bigger files.
+> So setting `max_upload_file_size` above 50 without your own server makes no sense — the bot will send the file, but Telegram will not accept it.
+> The limit can only be raised to 2000 MB with your own [Telegram Bot API server](https://github.com/tdlib/telegram-bot-api)
+> (the `api_url` option in `[bot]`).
 
-### Кодування на відеоядрі (Intel, VA-API)
+### GPU encoding (Intel, VA-API)
 
-Потрібен драйвер VA-API і доступ користувача, від якого працює бот, до `/dev/dri/renderD128`:
+You need a VA-API driver and access to `/dev/dri/renderD128` for the user the bot runs as:
 
 ```bash
-sudo apt install i965-va-driver   # старі Intel (Atom Bay Trail, Core до 8-го покоління); для новіших — intel-media-va-driver
+sudo apt install i965-va-driver   # older Intel (Atom Bay Trail, Core up to 8th gen); for newer ones — intel-media-va-driver
 sudo usermod -aG render $USER
 sudo reboot
 ```
 
-Чи працює — видно в `telegram.log` після першого таймлапсу: `Time-lapse encoded with vaapi`.
-`vaapi-encode` означає, що на відеоядрі тільки кодування, а `cpu` — що відеоядро недоступне.
+You can check it in `telegram.log` after the first time-lapse: `Time-lapse encoded with vaapi`.
+`vaapi-encode` means only the encoding runs on the GPU, and `cpu` means the GPU is not available.
 
-### Raspberry Pi та Orange Pi
+### Raspberry Pi and Orange Pi
 
-Кодування на відеоядрі у форку зараз працює тільки через VA-API, тобто на x86 з графікою Intel (і AMD).
-На одноплатниках ARM бот **сам** збирає відео на процесорі — нічого налаштовувати не треба, таймлапс працює як і раніше,
-тільки швидше за оригінальний бот (ffmpeg читає JPEG напряму).
+GPU encoding in this fork currently works only via VA-API, i.e. on x86 with Intel (and AMD) graphics.
+On ARM single-board computers the bot builds the video on the CPU **by itself** — nothing to configure, time-lapses work as before,
+just faster than in the original bot (ffmpeg reads the JPEG files directly).
 
-Щоб прискорити збирання на одноплатнику, зменште відео — це дає найбільший виграш:
+To speed up the build on a single-board computer, reduce the video size — this gives the biggest gain:
 
 ```ini
 [timelapse]
 video_width: 1280
 ```
 
-Що з апаратним кодуванням на популярних платах:
+Hardware encoding on popular boards:
 
-| Плата | Апаратний H.264-кодер | У форку |
+| Board | Hardware H.264 encoder | In this fork |
 |---|---|---|
-| Raspberry Pi 5 | **немає** — Raspberry Pi 5 кодує H.264 тільки програмно (libx264) | процесор (4 ядра Cortex-A76 справляються добре) |
-| Raspberry Pi 4 / 3 / Zero 2 W | є, у ffmpeg це `h264_v4l2m2m` | поки процесор |
-| Orange Pi 5 / 5 Plus / 3B та інші на Rockchip (RK3588, RK3566) | є (MPP), але звичайний ffmpeg його не вміє — потрібна збірка [ffmpeg-rockchip](https://github.com/nyanmisaka/ffmpeg-rockchip) з кодером `h264_rkmpp` | поки процесор |
-| Orange Pi Zero / 3 та інші на Allwinner (H3, H6, H616, H618) | для ffmpeg практично недоступний | процесор |
+| Raspberry Pi 5 | **none** — Raspberry Pi 5 encodes H.264 in software only (libx264) | CPU (4 Cortex-A76 cores handle it well) |
+| Raspberry Pi 4 / 3 / Zero 2 W | yes, `h264_v4l2m2m` in ffmpeg | CPU for now |
+| Orange Pi 5 / 5 Plus / 3B and other Rockchip boards (RK3588, RK3566) | yes (MPP), but regular ffmpeg can't use it — needs the [ffmpeg-rockchip](https://github.com/nyanmisaka/ffmpeg-rockchip) build with the `h264_rkmpp` encoder | CPU for now |
+| Orange Pi Zero / 3 and other Allwinner boards (H3, H6, H616, H618) | practically not available to ffmpeg | CPU |
 
-Якщо у вас Raspberry Pi 4 або Orange Pi на Rockchip і хочете апаратне кодування — напишіть в Issues,
-підтримку `h264_v4l2m2m` / `h264_rkmpp` можна додати, але її треба перевірити на реальній платі.
-Подивитися, які кодери є у вашому ffmpeg: `ffmpeg -hide_banner -encoders | grep -E "v4l2m2m|rkmpp|vaapi"`.
+If you have a Raspberry Pi 4 or a Rockchip-based Orange Pi and want hardware encoding, open an issue:
+support for `h264_v4l2m2m` / `h264_rkmpp` can be added, but it has to be tested on a real board.
+To see which encoders your ffmpeg has: `ffmpeg -hide_banner -encoders | grep -E "v4l2m2m|rkmpp|vaapi"`.
 
-Корисні наявні параметри, щоб бот не засмічував чат:
+Useful existing options to keep the chat clean:
 
 ```ini
 [bot]
-# напряму в Moonraker, без nginx (менше помилок 502/404 у лозі)
+# talk to Moonraker directly, without nginx (fewer 502/404 errors in the log)
 server: localhost:7125
 
 [telegram_ui]
-# без "Printer online on ..." після старту бота
+# no "Printer online on ..." after the bot starts
 send_greeting_message: false
-# не закріплювати повідомлення зі статусом
+# do not pin the status message
 pin_status_single_message: false
-# без "Status has been updated" після кожного оновлення статусу
+# no "Status has been updated" after every status update
 progress_update_message: false
 ```
 
-## Встановлення з нуля
+## Fresh install
 
 ```bash
 cd ~
@@ -129,9 +131,9 @@ git clone https://github.com/Creo2005/moonraker-telegram-bot.git
 ./moonraker-telegram-bot/scripts/install.sh
 ```
 
-Далі налаштування `telegram.conf` — як в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki).
+Then configure `telegram.conf` as described in the [original wiki](https://github.com/nlef/moonraker-telegram-bot/wiki).
 
-## Перехід з оригінального бота на цей форк
+## Switching from the original bot to this fork
 
 ```bash
 cd ~/moonraker-telegram-bot
@@ -142,11 +144,11 @@ git reset --hard origin/master
 sudo systemctl restart moonraker-telegram-bot
 ```
 
-`git reset --hard` прибирає локальні правки коду бота, налаштування в `~/printer_data/config` не зачіпаються.
+`git reset --hard` discards local changes to the bot code; your settings in `~/printer_data/config` are not touched.
 
-## Оновлення через Fluidd / Mainsail
+## Updates via Fluidd / Mainsail
 
-У `moonraker.conf` вкажіть форк як джерело оновлень:
+Set the fork as the update source in `moonraker.conf`:
 
 ```ini
 [update_manager moonraker-telegram-bot]
@@ -159,12 +161,12 @@ requirements: scripts/requirements.txt
 install_script: scripts/install.sh
 ```
 
-Після зміни перезапустіть Moonraker: `sudo systemctl restart moonraker`.
+Then restart Moonraker: `sudo systemctl restart moonraker`.
 
 ---
 
 <details>
-<summary>Оригінальний README</summary>
+<summary>Original README</summary>
 
 # moonraker-telegram-bot
 
