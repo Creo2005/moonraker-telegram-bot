@@ -265,7 +265,6 @@ class WebSocketHelper:
             self._klippy.paused = True
             if not self._timelapse.manual_mode:
                 self._timelapse.paused = True
-        # Todo: cleanup timelapse dir on cancel print!
         elif state == "complete":
             self._klippy.printing = False
             self._notifier.remove_notifier_timer()
@@ -277,6 +276,7 @@ class WebSocketHelper:
         elif state == "error":
             self._klippy.printing = False
             self._timelapse.is_running = False
+            self._timelapse.clean()
             self._notifier.remove_notifier_timer()
             error_mess = f"Printer state change error: {print_stats_loc['state']}\n"
             if "message" in print_stats_loc and print_stats_loc["message"]:

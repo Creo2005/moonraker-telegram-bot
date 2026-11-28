@@ -335,6 +335,7 @@ class TimelapseConfig(ConfigHelper):
         "after_photo_gcode",
         "save_lapse_photos_as_images",
         "raw_compressed",
+        "video_width",
     ]
 
     def __init__(self, config: configparser.ConfigParser):
@@ -355,6 +356,8 @@ class TimelapseConfig(ConfigHelper):
         self.mode_manual: bool = self._get_boolean("manual_mode", default=False)
         self.after_photo_gcode: str = self._get_str("after_photo_gcode", default="")
         self.save_lapse_photos_as_images: bool = self._get_boolean("save_lapse_photos_as_images", default=False)
+        # 0 = keep camera resolution, otherwise downscale wider frames to this width (faster build, smaller file)
+        self.video_width: int = self._get_int("video_width", default=0, min_value=0)
 
         self._init_paths()
 

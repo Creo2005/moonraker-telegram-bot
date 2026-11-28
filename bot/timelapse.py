@@ -239,6 +239,7 @@ class Timelapse:
             )
 
     async def upload_timelapse(self, lapse_filename: str, info_mess, gcode_name_out: str = None) -> None:
+        sent = False
         try:
             (
                 video_bytes,
@@ -272,7 +273,7 @@ class Timelapse:
                         await self._bot.delete_message(self._chat_id, message_id=info_mess.message_id)
                     except BadRequest as badreq:
                         logger.warning("Failed deleting message \n%s", badreq)
-                    self._camera.cleanup(lapse_filename)
+                    sent = True
             else:
                 await info_mess.edit_text(text="Time-lapse creation finished")
 
@@ -288,8 +289,16 @@ class Timelapse:
                 # Todo: add exception handling
                 await self._klippy.save_data_to_marco(video_bio_nbytes, video_path, f"{gcode_name}.mp4")
                 await self._klippy.execute_gcode_script(self._after_lapse_gcode.strip())
+
+            # keep the video only if it exists nowhere else (not sent, not copied) or a macro still needs it
+            keep_video = bool(self._after_lapse_gcode) or (not sent and not self._camera.copies_to_ready_dir)
+            self._camera.finish_lapse(lapse_filename, keep_video=keep_video)
         except Exception as ex:
             logger.warning("Failed to send time-lapse to telegram bot: %s", ex)
+            try:
+                self._camera.finish_lapse(lapse_filename, keep_video=False)
+            except Exception as clean_ex:
+                logger.warning("Failed to clean time-lapse files: %s", clean_ex)
             await info_mess.edit_text(text=f"Failed to send time-lapse to telegram bot: {str(ex)}")
 
     async def _send_lapse(self) -> None:

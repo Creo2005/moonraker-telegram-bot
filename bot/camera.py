@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import functools
 from functools import wraps
 import glob
@@ -9,6 +10,8 @@ import os
 import pathlib
 from pathlib import Path
 import pickle
+import shutil
+import subprocess
 import threading
 import time
 from typing import List, Tuple
@@ -126,6 +129,7 @@ class Camera:
         self._base_dir: str = config.timelapse.base_dir
         self._ready_dir: str = config.timelapse.ready_dir
         self._cleanup: bool = config.timelapse.cleanup
+        self._lapse_video_width: int = config.timelapse.video_width
 
         self._target_fps: int = 15
         self._limit_fps: bool = False
@@ -558,42 +562,48 @@ class Camera:
             odd_frames = math.ceil(lapse_fps / self._target_fps)
             lapse_fps = self._target_fps
 
-        with self._camera_lock:
-            out = ffmpegcv.VideoWriter(
-                video_filepath,
-                codec=self._fourcc,
-                fps=lapse_fps,
-            )
+        if self._raw_frame_extension in ("jpeg", "jpg"):
+            frames_used = raw_frames[::odd_frames] if self._limit_fps and odd_frames > 1 else raw_frames
+            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Encoding {len(frames_used)} frames"), loop).result()
+            with self._camera_lock:
+                self._encode_jpegs_ffmpeg(frames_used, video_filepath, lapse_fps, info_mess, loop)
+        else:
+            with self._camera_lock:
+                out = ffmpegcv.VideoWriter(
+                    video_filepath,
+                    codec=self._fourcc,
+                    fps=lapse_fps,
+                )
 
-            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text="Images recoding"), loop).result()
-            last_update_time = time.time()
-            frames_skipped = 0
-            frames_recorded = 0
-            for fnum, filename in enumerate(raw_frames):
-                if time.time() >= last_update_time + 10:
-                    if self._limit_fps:
-                        asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images processed: {fnum}/{photo_count}, recorded: {frames_recorded}, skipped: {frames_skipped}"), loop).result()
+                asyncio.run_coroutine_threadsafe(info_mess.edit_text(text="Images recoding"), loop).result()
+                last_update_time = time.time()
+                frames_skipped = 0
+                frames_recorded = 0
+                for fnum, filename in enumerate(raw_frames):
+                    if time.time() >= last_update_time + 10:
+                        if self._limit_fps:
+                            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images processed: {fnum}/{photo_count}, recorded: {frames_recorded}, skipped: {frames_skipped}"), loop).result()
+                        else:
+                            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images recoded {fnum}/{photo_count}"), loop).result()
+                        last_update_time = time.time()
+
+                    if not self._limit_fps or fnum % odd_frames == 0:
+                        out.write(self._get_frame(filename))
+                        frames_recorded += 1
                     else:
-                        asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images recoded {fnum}/{photo_count}"), loop).result()
-                    last_update_time = time.time()
+                        frames_skipped += 1
 
-                if not self._limit_fps or fnum % odd_frames == 0:
-                    out.write(self._get_frame(filename))
-                    frames_recorded += 1
-                else:
-                    frames_skipped += 1
+                if self._last_frame_duration > 0:
+                    asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Repeating last image for {self._last_frame_duration} seconds"), loop).result()
+                    for _ in range(lapse_fps * self._last_frame_duration):
+                        out.write(img)
 
-            if self._last_frame_duration > 0:
-                asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Repeating last image for {self._last_frame_duration} seconds"), loop).result()
-                for _ in range(lapse_fps * self._last_frame_duration):
-                    out.write(img)
+                if self._limit_fps:
+                    asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images recorded: {frames_recorded}, skipped: {frames_skipped}"), loop).result()
 
-            if self._limit_fps:
-                asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Images recorded: {frames_recorded}, skipped: {frames_skipped}"), loop).result()
-
-            out.release()
-            out = None
-            del out
+                out.release()
+                out = None
+                del out
 
         img = None  # type: ignore
         del raw_frames, img, layers, last_frame
@@ -623,6 +633,104 @@ class Camera:
 
         return video_bytes, res_thumb_bytes, width, height, video_filepath, gcode_name
 
+    def _ffmpeg_filters(self) -> str:
+        vf = []
+        if self._flip_vertically:
+            vf.append("vflip")
+        if self._flip_horizontally:
+            vf.append("hflip")
+        rotate = getattr(self, "_rotate_code_mjpeg", None)
+        if rotate == Image.Transpose.ROTATE_270:
+            vf.append("transpose=1")
+        elif rotate == Image.Transpose.ROTATE_90:
+            vf.append("transpose=2")
+        elif rotate == Image.Transpose.ROTATE_180:
+            vf.append("hflip,vflip")
+        if self._lapse_video_width > 0:
+            vf.append(f"scale='min(iw,{self._lapse_video_width})':-2")
+        vf.append("format=yuv420p")
+        return ",".join(vf)
+
+    def _encode_jpegs_ffmpeg(self, frames: List[str], video_filepath: str, fps: int, info_mess: Message, loop) -> None:
+        """Build the time-lapse with ffmpeg directly from the JPEG files (several times faster than decoding them in Python)."""
+
+        def esc(path: str) -> str:
+            return path.replace("'", "'\\''")
+
+        list_path = f"{Path(video_filepath).parent}/frames.txt"
+        step = 1.0 / fps
+        with open(list_path, "w", encoding="utf-8") as fh:
+            for frame in frames:
+                fh.write(f"file '{esc(frame)}'\nduration {step:.6f}\n")
+            if self._last_frame_duration > 0:
+                fh.write(f"file '{esc(frames[-1])}'\nduration {self._last_frame_duration}\n")
+            # the concat demuxer ignores the duration of the very last entry
+            fh.write(f"file '{esc(frames[-1])}'\n")
+
+        if self._fourcc == "mpeg4":
+            codec = ["-c:v", "mpeg4", "-q:v", "4"]
+        else:
+            codec = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"]
+        cmd = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-f", "concat", "-safe", "0", "-i", list_path,
+            "-vf", self._ffmpeg_filters(), "-fps_mode", "cfr", "-r", str(fps),
+            *codec, "-movflags", "+faststart", "-progress", "pipe:1", video_filepath,
+        ]
+        total = len(frames) + fps * self._last_frame_duration
+        last_update = time.time()
+        try:
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                for line in proc.stdout:  # type: ignore
+                    if line.startswith("frame=") and time.time() >= last_update + 10:
+                        last_update = time.time()
+                        with contextlib.suppress(Exception):
+                            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Encoding frames {line.strip()[6:]}/{total}"), loop).result()
+                err = proc.stderr.read()  # type: ignore
+                if proc.wait() != 0:
+                    raise RuntimeError(f"ffmpeg failed: {err.strip()[-500:]}")
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(list_path)
+
+    @property
+    def copies_to_ready_dir(self) -> bool:
+        return bool(self._ready_dir) and os.path.isdir(self._ready_dir)
+
+    def finish_lapse(self, lapse_filename: str, keep_video: bool = False) -> None:
+        """Remove frames (and the video unless it must be kept) after a time-lapse was built, sent or failed."""
+        if not self._cleanup:
+            return
+        lapse_dir = Path(self._base_dir) / lapse_filename
+        if not lapse_dir.is_dir():
+            return
+        for item in lapse_dir.iterdir():
+            if keep_video and item.suffix == ".mp4":
+                continue
+            if item.is_dir():
+                shutil.rmtree(item, ignore_errors=True)
+            else:
+                item.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            lapse_dir.rmdir()
+
+    def purge_stale_lapses(self, max_age_hours: int = 24) -> None:
+        """Remove leftovers of time-lapses untouched for a day (crashes, errors, power loss)."""
+        base = Path(self._base_dir)
+        if not self._cleanup or not base.is_dir():
+            return
+        now = time.time()
+        for lapse_dir in base.iterdir():
+            if not lapse_dir.is_dir():
+                continue
+            try:
+                newest = max([f.stat().st_mtime for f in lapse_dir.iterdir()] + [lapse_dir.stat().st_mtime])
+            except OSError:
+                continue
+            if now - newest > max_age_hours * 3600:
+                logger.info("Removing stale time-lapse dir %s", lapse_dir)
+                shutil.rmtree(lapse_dir, ignore_errors=True)
+
     def cleanup(self, lapse_filename: str, force: bool = False) -> None:
         lapse_dir = f"{self._base_dir}/{lapse_filename}"
         if self._cleanup or force:
@@ -638,6 +746,8 @@ class Camera:
         if self._cleanup and self._klippy.printing_filename and os.path.isdir(self.lapse_dir):
             for filename in glob.glob(f"{glob.escape(self.lapse_dir)}/*"):
                 os.remove(filename)
+            with contextlib.suppress(OSError):
+                os.rmdir(self.lapse_dir)
 
     # Todo: check if lapse was in subfolder ( alike gcode folders)
     # Todo: refactor into timelapse class
