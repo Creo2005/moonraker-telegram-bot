@@ -251,9 +251,16 @@ class Timelapse:
             ) = await self._camera.create_timelapse(lapse_filename, lapse_filename if gcode_name_out is None else gcode_name_out, info_mess)
 
             if self._send_finished_lapse:
+                max_bytes = self._max_upload_file_size * 1024 * 1024
+                if len(video_bytes) > max_bytes:
+                    try:
+                        video_bytes = await self._camera.fit_video_to_size(video_path, max_bytes, info_mess)
+                    except Exception as fit_ex:
+                        logger.warning("Failed to fit time-lapse into %s MB: %s", self._max_upload_file_size, fit_ex)
+
                 await info_mess.edit_text(text="Uploading time-lapse")
 
-                if len(video_bytes) > self._max_upload_file_size * 1024 * 1024:
+                if len(video_bytes) > max_bytes:
                     await info_mess.edit_text(text=f"Telegram bots have a {self._max_upload_file_size}mb filesize restriction, please retrieve the timelapse from the configured folder\n{video_path}")
                 else:
                     lapse_caption = f"time-lapse of {gcode_name}"

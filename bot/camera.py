@@ -723,6 +723,54 @@ class Camera:
             with contextlib.suppress(OSError):
                 os.remove(list_path)
 
+    def _fit_video_to_size(self, video_path: str, max_bytes: int, info_mess: Message, loop) -> bytes:
+        """Re-encode a time-lapse with a bitrate that fits the Telegram upload limit."""
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width", "-select_streams", "v:0", "-of", "default=nw=1", video_path],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        info = dict(line.split("=", 1) for line in probe.splitlines() if "=" in line)
+        duration = float(info.get("duration", 0) or 0)
+        width = int(info.get("width", 0) or 0)
+        if duration <= 0:
+            raise ValueError("Can't read time-lapse duration")
+        tmp_path = f"{video_path}.fit.mp4"
+        factor = 0.9
+        for _ in range(3):
+            bitrate = int(max_bytes * 8 * factor / duration)  # bits per second, audio-free video
+            # at low bitrates a smaller picture looks better than a blocky big one
+            scale_to = 1280 if bitrate < 1_500_000 and width > 1280 else 0
+            asyncio.run_coroutine_threadsafe(info_mess.edit_text(text=f"Time-lapse is bigger than {max_bytes // (1024 * 1024)} MB, re-encoding at {bitrate // 1000} kbit/s"), loop).result()
+            variants = []
+            if self._vaapi_ok:
+                scale = f"scale_vaapi=w={scale_to}:h=-2:format=nv12" if scale_to else "scale_vaapi=format=nv12"
+                variants.append(["-hwaccel", "vaapi", "-hwaccel_device", self._vaapi_device, "-hwaccel_output_format", "vaapi", "-i", video_path,
+                                 "-vf", scale, "-c:v", "h264_vaapi", "-rc_mode", "VBR", "-b:v", str(bitrate), "-maxrate", str(bitrate)])
+            cpu_vf = (f"scale={scale_to}:-2," if scale_to else "") + "format=yuv420p"
+            variants.append(["-i", video_path, "-vf", cpu_vf, "-c:v", "libx264", "-preset", "veryfast",
+                             "-b:v", str(bitrate), "-maxrate", str(bitrate), "-bufsize", str(bitrate * 2)])
+            for opts in variants:
+                res = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *opts, "-an", "-movflags", "+faststart", tmp_path], capture_output=True, text=True, check=False)
+                if res.returncode == 0 and os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 1024:
+                    break
+                logger.warning("Re-encoding to fit the size limit failed: %s", res.stderr.strip()[-300:])
+            else:
+                raise RuntimeError("Can't re-encode time-lapse to fit the size limit")
+            size = os.path.getsize(tmp_path)
+            logger.info("Time-lapse re-encoded at %s bit/s: %s bytes (limit %s)", bitrate, size, max_bytes)
+            if size <= max_bytes:
+                os.replace(tmp_path, video_path)
+                with open(video_path, "rb") as fh:
+                    return fh.read()
+            factor *= 0.8
+        with contextlib.suppress(OSError):
+            os.remove(tmp_path)
+        raise RuntimeError("Time-lapse is still too big after re-encoding")
+
+    async def fit_video_to_size(self, video_path: str, max_bytes: int, info_mess: Message) -> bytes:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, functools.partial(self._fit_video_to_size, video_path, max_bytes, info_mess, loop))
+
     @property
     def copies_to_ready_dir(self) -> bool:
         return bool(self._ready_dir) and os.path.isdir(self._ready_dir)
