@@ -47,6 +47,7 @@ class Notifier:
         self._max_upload_file_size: int = config.bot_config.max_upload_file_size
 
         self._progress_update_message = config.telegram_ui.progress_update_message
+        self._error_logs_hint: bool = config.telegram_ui.error_logs_hint
         self._silent_progress: bool = config.telegram_ui.silent_progress
         self._silent_commands: bool = config.telegram_ui.silent_commands
         self._silent_status: bool = config.telegram_ui.silent_status
@@ -241,7 +242,7 @@ class Notifier:
 
     # manual notification methods
     def send_error(self, message: str, logs_upload: bool = False) -> None:
-        if False and logs_upload:  # creo 28.11.2026: без підказки /logs_upload і /logs у помилках
+        if logs_upload and self._error_logs_hint:
             message += "\nUpload logs to analyzer /logs_upload\nSend logs to chat /logs"
         self._sched.add_job(
             self._send_message,

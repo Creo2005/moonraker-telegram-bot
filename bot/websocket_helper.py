@@ -43,6 +43,7 @@ class WebSocketHelper:
         scheduler: BaseScheduler,
         logging_handler: logging.Handler,
     ):
+        self._klippy_ready_message: bool = config.telegram_ui.klippy_ready_message
         self._host: str = config.bot_config.host
         self._port = config.bot_config.port
         self._protocol: str = "wss" if config.bot_config.ssl else "ws"
@@ -339,7 +340,8 @@ class WebSocketHelper:
                         if self._ws.state is State.OPEN:
                             await self._klippy.set_connected(True)
                             if self._klippy.state_message:
-                                # creo 28.11.2026: без повідомлення "Klippy changed state to ready"
+                                if self._klippy_ready_message:
+                                    self._notifier.send_error(f"Klippy changed state to {self._klippy.state}")
                                 self._klippy.state_message = ""
                             await self.subscribe()
                             if self._scheduler.get_job("ws_reschedule"):

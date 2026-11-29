@@ -11,10 +11,10 @@ Below are only the changes and additions made in this fork.
 **Telegram messages**
 - Print status is a single message: the photo and the text below it are updated in place with one request.
 - If the status message is deleted, the bot sends a new one instead of silently stopping status updates.
-- Removed service messages:
+- Service messages are off by default and can be turned back on in the config (see below):
   - "Klippy changed state to ready";
   - the "Upload logs to analyzer /logs_upload" and "Send logs to chat /logs" hints in error messages.
-  The `/logs` and `/logs_upload` commands themselves are still available.
+  The `/logs` and `/logs_upload` commands themselves are always available.
 - Chat photos have the date and time of the shot in the bottom right corner (can be turned off, see below).
 
 **Time-lapse**
@@ -51,6 +51,12 @@ Below are only the changes and additions made in this fork.
 # Size limit for files the bot sends to Telegram, MB. A bigger time-lapse is re-encoded to fit.
 # Default: 50 for api.telegram.org (Telegram limit for bots), 2000 for your own Bot API server (api_url)
 max_upload_file_size: 50
+
+[telegram_ui]
+# "Klippy changed state to ready" after Klipper recovers from an error. Default: false
+klippy_ready_message: false
+# "Upload logs to analyzer /logs_upload" / "Send logs to chat /logs" under error messages. Default: false
+error_logs_hint: false
 
 [camera]
 # Date and time of the shot on chat photos (bottom right corner). Default: true
