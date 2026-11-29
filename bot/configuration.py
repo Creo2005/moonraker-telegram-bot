@@ -345,7 +345,18 @@ class TimelapseConfig(ConfigHelper):
         "video_width",
         "hardware_encoding",
         "final_frame",
+        "final_frame_position",
     ]
+
+    def _parse_xy(self, value: str) -> "Optional[Tuple[float, float]]":
+        if not value:
+            return None
+        try:
+            x_str, y_str = value.split(",")
+            return float(x_str), float(y_str)
+        except ValueError:
+            self._parsing_errors.append(f"Malformed final_frame_position `{value}`, expected X,Y")
+            return None
 
     def __init__(self, config: configparser.ConfigParser):
         super().__init__(config)
@@ -370,6 +381,9 @@ class TimelapseConfig(ConfigHelper):
         # VA-API (Intel GPU) encoding of time-lapses: auto = use it when available and fall back to CPU
         # extra frame when a print completes, taken after all end-gcode moves (parking) have finished
         self.final_frame: bool = self._get_boolean("final_frame", default=True)
+        # "X,Y" of the park position: take the final frame as soon as the head gets there,
+        # without waiting for later end-gcode moves (e.g. lowering the bed). Empty = wait until the printer stops.
+        self.final_frame_position: Optional[Tuple[float, float]] = self._parse_xy(self._get_str("final_frame_position", default=""))
         self.hardware_encoding: str = self._get_str("hardware_encoding", default="auto", allowed_values=["auto", "off"])
 
         self._init_paths()

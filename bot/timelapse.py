@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import gc
 import logging
@@ -49,7 +50,9 @@ class Timelapse:
         self._send_finished_lapse: bool = config.timelapse.send_finished_lapse
         self._after_photo_gcode: str = config.timelapse.after_photo_gcode
         self._final_frame: bool = config.timelapse.final_frame
+        self._final_frame_position = config.timelapse.final_frame_position
         self._final_frame_taken: bool = False
+        self._final_watch_task = None
 
         self._silent_progress: bool = config.telegram_ui.silent_progress
 
@@ -172,6 +175,7 @@ class Timelapse:
             self._add_timelapse_timer()
             self._camera.lapse_missed_frames = 0
             self._final_frame_taken = False
+            self._stop_final_watch()
         else:
             self._remove_timelapse_timer()
 
@@ -219,6 +223,7 @@ class Timelapse:
         self._executors_pool.submit(self._camera.take_lapse_photo).add_done_callback(logging_callback)
 
     def clean(self) -> None:
+        self._stop_final_watch()
         self._camera.clean()
 
     def _add_timelapse_timer(self) -> None:
@@ -333,6 +338,22 @@ class Timelapse:
             await asyncio.sleep(0.5)
         await asyncio.sleep(0.5)  # let the camera settle
 
+    async def _wait_head_at(self, x: float, y: float, timeout: int = 60, tolerance: float = 2.0) -> bool:
+        """Wait until the head reaches the park position (live position, not the planned one)."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        while asyncio.get_running_loop().time() < deadline:
+            try:
+                res = await self._klippy.make_request("GET", "/printer/objects/query?motion_report=live_position")
+                pos = res.json()["result"]["status"]["motion_report"]["live_position"]
+                if abs(pos[0] - x) <= tolerance and abs(pos[1] - y) <= tolerance:
+                    return True
+            except Exception as ex:
+                logger.warning("Failed to query head position: %s", ex)
+                return False
+            await asyncio.sleep(0.1)
+        logger.warning("Head did not reach the final frame position %s,%s in %s s", x, y, timeout)
+        return False
+
     async def _take_final_frame(self) -> None:
         try:
             await self._wait_motion_finished()
@@ -341,21 +362,50 @@ class Timelapse:
         except Exception as ex:
             logger.warning("Failed to take the final time-lapse frame: %s", ex)
 
+    def _stop_final_watch(self) -> None:
+        if self._final_watch_task and not self._final_watch_task.done():
+            self._final_watch_task.cancel()
+        self._final_watch_task = None
+
+    def watch_final_frame(self, progress: float) -> None:
+        """With final_frame_position set: once the end of the file is reached (end-gcode is running),
+        watch the live head position and take the final frame the moment it reaches the park position."""
+        if (
+            self._enabled
+            and self._final_frame
+            and self._final_frame_position
+            and self._running
+            and not self._final_frame_taken
+            and self._final_watch_task is None
+            and progress >= 0.999
+        ):
+            self._final_watch_task = asyncio.get_running_loop().create_task(self._final_frame_watcher())
+
+    async def _final_frame_watcher(self) -> None:
+        if await self._wait_head_at(*self._final_frame_position, timeout=600):
+            self.take_final_frame_now()
+
     def take_final_frame_now(self) -> None:
-        """Final frame requested by a macro (RESPOND PREFIX=timelapse MSG=final_frame), e.g. right after parking."""
+        """Final frame now: the head reached final_frame_position, or a macro sent RESPOND PREFIX=timelapse MSG=final_frame."""
         if not self._enabled or not self._klippy.printing_filename:
             return
         self._final_frame_taken = True
         self._executors_pool.submit(self._camera.take_lapse_photo).add_done_callback(logging_callback)
-        logger.info("Final time-lapse frame requested by macro")
+        logger.info("Final time-lapse frame taken (park position or macro)")
 
     async def _send_lapse(self, final_frame: bool = False) -> None:
         if not self._enabled or not self._klippy.printing_filename:
             logger.debug("lapse is inactive for enabled %s or file undefined", self.enabled)
             return
 
-        if final_frame and self._final_frame and not self._final_frame_taken:
-            await self._take_final_frame()
+        if final_frame and self._final_frame:
+            if self._final_watch_task and not self._final_watch_task.done():
+                # the head is still on its way to the park position
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(asyncio.shield(self._final_watch_task), timeout=60)
+            self._stop_final_watch()
+            if not self._final_frame_taken:
+                await self._take_final_frame()
 
         lapse_filename = self._klippy.printing_filename_with_time
         gcode_name = self._klippy.printing_filename

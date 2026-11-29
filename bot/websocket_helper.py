@@ -210,6 +210,7 @@ class WebSocketHelper:
 
         if "virtual_sdcard" in message_params_loc and "progress" in message_params_loc["virtual_sdcard"]:
             self._klippy.vsd_progress = message_params_loc["virtual_sdcard"]["progress"]
+            self._timelapse.watch_final_frame(self._klippy.vsd_progress)
 
         if "print_stats" in message_params_loc:
             await self.parse_print_stats(message_params)

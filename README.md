@@ -65,6 +65,8 @@ video_width: 1280
 hardware_encoding: auto
 # Extra frame after the print completes and the head is parked. Default: true
 final_frame: true
+# X,Y where the final frame is taken (see below). Default: empty
+final_frame_position:
 ```
 
 > **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB
@@ -73,27 +75,19 @@ final_frame: true
 > The limit can only be raised to 2000 MB with your own [Telegram Bot API server](https://github.com/tdlib/telegram-bot-api)
 > (the `api_url` option in `[bot]`).
 
-### Final frame from your own macro
+### Final frame at the park position
 
-If your end-gcode does more after parking (for example lowers the bed) and you want the video to end right after parking,
-request the final frame from the macro. The bot then takes it immediately and skips both its own final frame and any
-height-based frames for the rest of this print:
+If your end-gcode does more after parking (for example lowers the bed or moves the head again), set the park position.
+Once the end of the file is reached, the bot watches the real head position and takes the final frame the moment the head
+gets there. After that no more frames are taken for this print, so later moves don't end up in the video:
 
 ```ini
-[gcode_macro END_PRINT]
-variable_timelapse_frame_after_park: True
-gcode:
-    ...
-    PARK
-    {% if printer["gcode_macro END_PRINT"].timelapse_frame_after_park %}
-    M400                                      # wait until the head is parked
-    RESPOND PREFIX=timelapse MSG=final_frame  # the bot takes the final time-lapse frame
-    G4 P1000                                  # give the camera a second before the next moves
-    {% endif %}
-    ...
+[timelapse]
+# X,Y of your PARK position. Empty (default) = take the final frame when the printer has fully stopped.
+final_frame_position: 10,250
 ```
 
-Requires `[respond]` in `printer.cfg`.
+Alternatively a macro can request the final frame itself: `RESPOND PREFIX=timelapse MSG=final_frame` (needs `[respond]`).
 
 ### GPU encoding (Intel, VA-API)
 
