@@ -344,6 +344,7 @@ class TimelapseConfig(ConfigHelper):
         "raw_compressed",
         "video_width",
         "hardware_encoding",
+        "final_frame",
     ]
 
     def __init__(self, config: configparser.ConfigParser):
@@ -367,6 +368,8 @@ class TimelapseConfig(ConfigHelper):
         # 0 = keep camera resolution, otherwise downscale wider frames to this width (faster build, smaller file)
         self.video_width: int = self._get_int("video_width", default=0, min_value=0)
         # VA-API (Intel GPU) encoding of time-lapses: auto = use it when available and fall back to CPU
+        # extra frame when a print completes, taken after all end-gcode moves (parking) have finished
+        self.final_frame: bool = self._get_boolean("final_frame", default=True)
         self.hardware_encoding: str = self._get_str("hardware_encoding", default="auto", allowed_values=["auto", "off"])
 
         self._init_paths()

@@ -48,6 +48,7 @@ class Timelapse:
         self._after_lapse_gcode: str = config.timelapse.after_lapse_gcode
         self._send_finished_lapse: bool = config.timelapse.send_finished_lapse
         self._after_photo_gcode: str = config.timelapse.after_photo_gcode
+        self._final_frame: bool = config.timelapse.final_frame
 
         self._silent_progress: bool = config.telegram_ui.silent_progress
 
@@ -308,10 +309,40 @@ class Timelapse:
                 logger.warning("Failed to clean time-lapse files: %s", clean_ex)
             await info_mess.edit_text(text=f"Failed to send time-lapse to telegram bot: {str(ex)}")
 
-    async def _send_lapse(self) -> None:
+    async def _wait_motion_finished(self, timeout: int = 180) -> None:
+        """Klipper reports "complete" when the file is read, while end-gcode moves (parking, bed lowering) may still be running."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        still = 0
+        while asyncio.get_running_loop().time() < deadline:
+            try:
+                res = await self._klippy.make_request("GET", "/printer/objects/query?idle_timeout=state&motion_report=live_velocity")
+                status = res.json()["result"]["status"]
+                busy = status.get("idle_timeout", {}).get("state") == "Printing"
+                moving = abs(float(status.get("motion_report", {}).get("live_velocity", 0.0))) > 0.01
+                still = 0 if busy or moving else still + 1
+                if still >= 2:
+                    break
+            except Exception as ex:
+                logger.warning("Failed to query printer motion state: %s", ex)
+                break
+            await asyncio.sleep(0.5)
+        await asyncio.sleep(0.5)  # let the camera settle
+
+    async def _take_final_frame(self) -> None:
+        try:
+            await self._wait_motion_finished()
+            await asyncio.get_running_loop().run_in_executor(self._executors_pool, self._camera.take_lapse_photo)
+            logger.info("Final time-lapse frame taken")
+        except Exception as ex:
+            logger.warning("Failed to take the final time-lapse frame: %s", ex)
+
+    async def _send_lapse(self, final_frame: bool = False) -> None:
         if not self._enabled or not self._klippy.printing_filename:
             logger.debug("lapse is inactive for enabled %s or file undefined", self.enabled)
             return
+
+        if final_frame and self._final_frame:
+            await self._take_final_frame()
 
         lapse_filename = self._klippy.printing_filename_with_time
         gcode_name = self._klippy.printing_filename
@@ -334,9 +365,10 @@ class Timelapse:
         await self.upload_timelapse(lapse_filename, info_mess, gcode_name)
         info_mess = None  # type: ignore
 
-    def send_timelapse(self) -> None:
+    def send_timelapse(self, final_frame: bool = False) -> None:
         self._sched.add_job(
             self._send_lapse,
+            kwargs={"final_frame": final_frame},
             misfire_grace_time=None,
             coalesce=False,
             max_instances=1,

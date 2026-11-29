@@ -30,6 +30,9 @@ Below are only the changes and additions made in this fork.
   | Fork, CPU, `video_width: 1536` | 8 s |
   | Fork, GPU, `video_width: 1536` | 4 s |
 - The video resolution can be reduced for an even faster build and a smaller file.
+- When a print completes, the bot waits until all end-gcode moves (parking, lowering the bed) have finished and takes
+  one more frame, so the video ends with the finished part and the head parked. Previously the last frame was taken
+  in the middle of the end moves and the final view was missing.
 - Frames and videos no longer pile up on disk:
   - they are removed after the video is sent, and also when the video is too big for Telegram, sending is disabled, the build fails or the print ends with an error;
   - the video is kept only if it is not stored anywhere else (not sent and not copied to `copy_finished_timelapse_dir`);
@@ -60,6 +63,8 @@ video_width: 1280
 # Intel GPU encoding (VA-API): auto = use it when available, otherwise the CPU; off = CPU only.
 # Default: auto
 hardware_encoding: auto
+# Extra frame after the print completes and the head is parked. Default: true
+final_frame: true
 ```
 
 > **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB

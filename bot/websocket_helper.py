@@ -270,7 +270,7 @@ class WebSocketHelper:
             self._notifier.remove_notifier_timer()
             if not self._timelapse.manual_mode:
                 self._timelapse.is_running = False
-                self._timelapse.send_timelapse()
+                self._timelapse.send_timelapse(final_frame=True)
             # Fixme: add finish printing method in notifier
             self._notifier.send_print_finish()
         elif state == "error":
