@@ -123,7 +123,13 @@ install_packages() {
   PKGLIST=""
   report_status "Running apt-get update..."
   sudo apt-get update --allow-releaseinfo-change
-  PKGLIST="python3-virtualenv python3-numpy libuv1 ffmpeg x264 libx264-dev libjpeg*-turbo libwebp-dev"
+  # libuv1 was renamed to libuv1t64 in Debian 13 / Ubuntu 24.04 (64-bit time_t transition);
+  # older systems (Debian 12, Raspberry Pi OS Bookworm, Ubuntu 22.04) only have libuv1
+  LIBUV="libuv1"
+  if apt-cache show libuv1t64 > /dev/null 2>&1; then
+    LIBUV="libuv1t64"
+  fi
+  PKGLIST="python3-virtualenv python3-numpy ${LIBUV} ffmpeg x264 libx264-dev libjpeg*-turbo libwebp-dev"
   report_status "Installing packages..."
   sudo apt-get install --yes ${PKGLIST}
 }

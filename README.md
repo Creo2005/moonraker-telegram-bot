@@ -47,6 +47,7 @@ Below are only the changes and additions made in this fork.
 **Under the hood**
 - python-telegram-bot 22.8, Pillow 13, websockets 17 and other up-to-date dependencies (Python 3.10+).
 - Wi-Fi/DNS drops are logged as a single line instead of a full traceback.
+- `install.sh` works on Debian 13 / Ubuntu 24.04 (`libuv1` was renamed to `libuv1t64` there) as well as on older systems.
 
 ## New `telegram.conf` options
 
