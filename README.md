@@ -15,6 +15,10 @@ Below are only the changes and additions made in this fork.
   - "Klippy changed state to ready";
   - the "Upload logs to analyzer /logs_upload" and "Send logs to chat /logs" hints in error messages.
   The `/logs` and `/logs_upload` commands themselves are always available.
+- Optional link to the [Klipper Log Visualizer](https://sineos.github.io) by Sineos under error messages and the `/logs` reply.
+  It turns `klippy.log` into graphs (MCU load, bandwidth, retransmits, CAN errors, temperatures, shutdowns) and shows the
+  config and the lines around a shutdown. The log is processed locally in your browser and is not uploaded anywhere:
+  get `klippy.log` with `/logs` and drop it on the page.
 - Chat photos have the date and time of the shot in the bottom right corner (can be turned off, see below).
 
 **Time-lapse**
@@ -57,6 +61,8 @@ max_upload_file_size: 50
 klippy_ready_message: false
 # "Upload logs to analyzer /logs_upload" / "Send logs to chat /logs" under error messages. Default: false
 error_logs_hint: false
+# Link to the Klipper Log Visualizer (https://sineos.github.io) under error messages and the /logs reply. Default: false
+log_visualizer_hint: false
 
 [camera]
 # Date and time of the shot on chat photos (bottom right corner). Default: true

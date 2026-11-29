@@ -35,7 +35,7 @@ from telegram.ext import Application, CallbackContext, CallbackQueryHandler, Com
 from camera import Camera, FFmpegCamera, MjpegCamera
 from configuration import ConfigWrapper
 from klippy import Klippy, PowerDevice
-from notifications import Notifier
+from notifications import LOG_VISUALIZER_URL, Notifier
 from timelapse import Timelapse
 from websocket_helper import WebSocketHelper
 
@@ -465,7 +465,10 @@ async def send_logs_no_confirm(effective_message: Message) -> None:
         await resp_message.edit_text("Uploading logs")
         await effective_message.get_bot().send_chat_action(chat_id=configWrap.secrets.chat_id, action=ChatAction.UPLOAD_DOCUMENT)
         await effective_message.reply_media_group(logs_list, disable_notification=notifier.silent_commands, do_quote=True, write_timeout=120)
-        await resp_message.edit_text(text=f"{await klippy.get_versions_info()}\nUpload logs to analyzer /logs_upload")
+        logs_text = f"{await klippy.get_versions_info()}\nUpload logs to analyzer /logs_upload"
+        if configWrap.telegram_ui.log_visualizer_hint:
+            logs_text += f"\nOpen klippy.log in the Log Visualizer: {LOG_VISUALIZER_URL}"
+        await resp_message.edit_text(text=logs_text)
     else:
         await resp_message.edit_text(text=f"No logs found in log_path `{configWrap.bot_config.log_path}`")
 

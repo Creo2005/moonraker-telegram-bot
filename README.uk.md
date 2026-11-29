@@ -15,6 +15,10 @@
   - «Klippy changed state to ready»;
   - підказки «Upload logs to analyzer /logs_upload» і «Send logs to chat /logs» у повідомленнях про помилки.
   Самі команди `/logs` і `/logs_upload` доступні завжди.
+- Посилання на [Klipper Log Visualizer](https://sineos.github.io) від Sineos під повідомленнями про помилки і у відповіді на `/logs` (вмикається в конфігу).
+  Він будує з `klippy.log` графіки (навантаження MCU, трафік, повтори пакетів, помилки CAN, температури, аварійні зупинки)
+  і показує конфіг та рядки навколо зупинки. Лог обробляється у вашому браузері й нікуди не завантажується:
+  отримайте `klippy.log` командою `/logs` і перетягніть його на сторінку.
 - На фото в чаті в правому нижньому куті — дата й час знімка (вимикається, див. нижче).
 
 **Таймлапс**
@@ -57,6 +61,8 @@ max_upload_file_size: 50
 klippy_ready_message: false
 # «Upload logs to analyzer /logs_upload» / «Send logs to chat /logs» під повідомленнями про помилки. За замовчуванням: false
 error_logs_hint: false
+# Посилання на Klipper Log Visualizer (https://sineos.github.io) під повідомленнями про помилки і у відповіді на /logs. За замовчуванням: false
+log_visualizer_hint: false
 
 [camera]
 # Дата й час знімка на фото в чаті (правий нижній кут). За замовчуванням: true

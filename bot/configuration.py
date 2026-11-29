@@ -415,6 +415,7 @@ class TelegramUIConfig(ConfigHelper):
         "require_confirmation",
         "klippy_ready_message",
         "error_logs_hint",
+        "log_visualizer_hint",
     ]
     _MESSAGE_CONTENT = [
         "progress",
@@ -449,6 +450,8 @@ class TelegramUIConfig(ConfigHelper):
         self.klippy_ready_message: bool = self._get_boolean("klippy_ready_message", default=False)
         # "Upload logs to analyzer /logs_upload, Send logs to chat /logs" hint under error messages
         self.error_logs_hint: bool = self._get_boolean("error_logs_hint", default=False)
+        # link to the Klipper Log Visualizer (https://sineos.github.io) under error messages and /logs
+        self.log_visualizer_hint: bool = self._get_boolean("log_visualizer_hint", default=False)
         self.silent_progress: bool = self._get_boolean("silent_progress", default=False)
         self.silent_commands: bool = self._get_boolean("silent_commands", default=False)
         self.silent_status: bool = self._get_boolean("silent_status", default=False)

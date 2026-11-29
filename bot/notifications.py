@@ -19,6 +19,9 @@ from klippy import Klippy
 
 logger = logging.getLogger(__name__)
 
+# Klipper Log Visualizer by Sineos: graphs from klippy.log, processed locally in the browser
+LOG_VISUALIZER_URL = "https://sineos.github.io"
+
 
 class Notifier:
     def __init__(
@@ -48,6 +51,7 @@ class Notifier:
 
         self._progress_update_message = config.telegram_ui.progress_update_message
         self._error_logs_hint: bool = config.telegram_ui.error_logs_hint
+        self._log_visualizer_hint: bool = config.telegram_ui.log_visualizer_hint
         self._silent_progress: bool = config.telegram_ui.silent_progress
         self._silent_commands: bool = config.telegram_ui.silent_commands
         self._silent_status: bool = config.telegram_ui.silent_status
@@ -244,6 +248,8 @@ class Notifier:
     def send_error(self, message: str, logs_upload: bool = False) -> None:
         if logs_upload and self._error_logs_hint:
             message += "\nUpload logs to analyzer /logs_upload\nSend logs to chat /logs"
+        if logs_upload and self._log_visualizer_hint:
+            message += f"\nAnalyze klippy.log in the browser: {LOG_VISUALIZER_URL}"
         self._sched.add_job(
             self._send_message,
             kwargs={
