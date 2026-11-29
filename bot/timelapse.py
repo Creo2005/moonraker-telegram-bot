@@ -49,6 +49,7 @@ class Timelapse:
         self._send_finished_lapse: bool = config.timelapse.send_finished_lapse
         self._after_photo_gcode: str = config.timelapse.after_photo_gcode
         self._final_frame: bool = config.timelapse.final_frame
+        self._final_frame_taken: bool = False
 
         self._silent_progress: bool = config.telegram_ui.silent_progress
 
@@ -170,6 +171,7 @@ class Timelapse:
         if new_val:
             self._add_timelapse_timer()
             self._camera.lapse_missed_frames = 0
+            self._final_frame_taken = False
         else:
             self._remove_timelapse_timer()
 
@@ -200,6 +202,9 @@ class Timelapse:
             return
         elif not self._mode_manual and self._klippy.printing_duration <= 0.0:
             logger.debug("lapse must not run with auto mode and zero print duration")
+            return
+        elif self._final_frame_taken:
+            logger.debug("final frame already taken, no more frames for this print")
             return
 
         gcode_command = self._after_photo_gcode if gcode and self._after_photo_gcode else ""
@@ -336,12 +341,20 @@ class Timelapse:
         except Exception as ex:
             logger.warning("Failed to take the final time-lapse frame: %s", ex)
 
+    def take_final_frame_now(self) -> None:
+        """Final frame requested by a macro (RESPOND PREFIX=timelapse MSG=final_frame), e.g. right after parking."""
+        if not self._enabled or not self._klippy.printing_filename:
+            return
+        self._final_frame_taken = True
+        self._executors_pool.submit(self._camera.take_lapse_photo).add_done_callback(logging_callback)
+        logger.info("Final time-lapse frame requested by macro")
+
     async def _send_lapse(self, final_frame: bool = False) -> None:
         if not self._enabled or not self._klippy.printing_filename:
             logger.debug("lapse is inactive for enabled %s or file undefined", self.enabled)
             return
 
-        if final_frame and self._final_frame:
+        if final_frame and self._final_frame and not self._final_frame_taken:
             await self._take_final_frame()
 
         lapse_filename = self._klippy.printing_filename_with_time

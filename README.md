@@ -73,6 +73,28 @@ final_frame: true
 > The limit can only be raised to 2000 MB with your own [Telegram Bot API server](https://github.com/tdlib/telegram-bot-api)
 > (the `api_url` option in `[bot]`).
 
+### Final frame from your own macro
+
+If your end-gcode does more after parking (for example lowers the bed) and you want the video to end right after parking,
+request the final frame from the macro. The bot then takes it immediately and skips both its own final frame and any
+height-based frames for the rest of this print:
+
+```ini
+[gcode_macro END_PRINT]
+variable_timelapse_frame_after_park: True
+gcode:
+    ...
+    PARK
+    {% if printer["gcode_macro END_PRINT"].timelapse_frame_after_park %}
+    M400                                      # wait until the head is parked
+    RESPOND PREFIX=timelapse MSG=final_frame  # the bot takes the final time-lapse frame
+    G4 P1000                                  # give the camera a second before the next moves
+    {% endif %}
+    ...
+```
+
+Requires `[respond]` in `printer.cfg`.
+
 ### GPU encoding (Intel, VA-API)
 
 You need a VA-API driver and access to `/dev/dri/renderD128` for the user the bot runs as:

@@ -161,6 +161,8 @@ class WebSocketHelper:
             self._timelapse.take_lapse_photo(manually=True, gcode=True)
         if "timelapse photo" in message_params:
             self._timelapse.take_lapse_photo(manually=True)
+        if "timelapse final_frame" in message_params:
+            self._timelapse.take_final_frame_now()
 
         message_params_loc = message_params[0]
         if message_params_loc.startswith("tgnotify "):

@@ -73,6 +73,28 @@ final_frame: true
 > Підняти ліміт до 2000 МБ можна лише власним [Telegram Bot API сервером](https://github.com/tdlib/telegram-bot-api)
 > (параметр `api_url` у `[bot]`).
 
+### Фінальний кадр зі свого макросу
+
+Якщо після паркування кінцевий G-код ще щось робить (наприклад, опускає стіл), а відео має закінчуватись одразу
+після паркування, попросіть фінальний кадр з макросу. Бот зніме його одразу і для цього друку більше не зніматиме
+ні свій фінальний кадр, ні кадри за висотою:
+
+```ini
+[gcode_macro END_PRINT]
+variable_timelapse_frame_after_park: True
+gcode:
+    ...
+    PARK
+    {% if printer["gcode_macro END_PRINT"].timelapse_frame_after_park %}
+    M400                                      # дочекатися, доки голова запаркується
+    RESPOND PREFIX=timelapse MSG=final_frame  # бот знімає фінальний кадр таймлапсу
+    G4 P1000                                  # секунда для камери до наступних рухів
+    {% endif %}
+    ...
+```
+
+Потрібна секція `[respond]` у `printer.cfg`.
+
 ### Кодування на відеоядрі (Intel, VA-API)
 
 Потрібен драйвер VA-API і доступ користувача, від якого працює бот, до `/dev/dri/renderD128`:
