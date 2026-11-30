@@ -45,7 +45,8 @@ Below are only the changes and additions made in this fork.
   with a lower bitrate so that it fits and sends it, instead of the "filesize restriction" message.
 
 **Under the hood**
-- python-telegram-bot 22.8, Pillow 13, websockets 17 and other up-to-date dependencies (Python 3.10+).
+- python-telegram-bot 22.8, Pillow 13, websockets 17 and other up-to-date dependencies on Python 3.11+.
+  Python 3.9 and 3.10 (Debian 11, Ubuntu 22.04) get the newest versions that still support them.
 - Wi-Fi/DNS drops are logged as a single line instead of a full traceback.
 - `install.sh` works on Debian 13 / Ubuntu 24.04 (`libuv1` was renamed to `libuv1t64` there) as well as on older systems.
 
