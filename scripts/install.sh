@@ -201,7 +201,10 @@ EOF
 install_instances(){
   INSTANCE_COUNT=$1
 
-  sudo systemctl stop moonraker-telegram-bot*
+  # Stop running bot instances, if any. On a fresh install there is no service yet: systemctl then fails
+  # and `set -e` would abort the installer. The pattern is quoted so the shell does not expand it against
+  # the ~/moonraker-telegram-bot directory.
+  sudo systemctl stop 'moonraker-telegram-bot*' 2> /dev/null || true
   status_msg "Installing dependencies"
   install_packages
   fix_permissions
