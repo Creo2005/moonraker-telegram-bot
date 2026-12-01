@@ -6,6 +6,8 @@
 Усе, що описано в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki), працює й тут.
 Нижче — тільки те, що змінено або додано у форку.
 
+**Усі параметри `telegram.conf`** — оригінальні й додані у форку (позначені `new!`) — описані в одному місці: [CONFIG.uk.md](CONFIG.uk.md).
+
 ## Що змінено
 
 **Повідомлення в Telegram**
@@ -51,6 +53,8 @@
 - `install.sh` працює на Debian 13 / Ubuntu 24.04 (там `libuv1` перейменовано на `libuv1t64`) і на старіших системах.
 
 ## Нові параметри `telegram.conf`
+
+Тут коротко; повний опис усіх параметрів — у [CONFIG.uk.md](CONFIG.uk.md).
 
 ```ini
 [bot]
@@ -166,7 +170,7 @@ git clone https://github.com/Creo2005/moonraker-telegram-bot.git
 ./moonraker-telegram-bot/scripts/install.sh
 ```
 
-Далі налаштування `telegram.conf` — як в [оригінальній вікі](https://github.com/nlef/moonraker-telegram-bot/wiki).
+Далі налаштування `telegram.conf`: усі параметри описані в [CONFIG.uk.md](CONFIG.uk.md).
 
 ## Перехід з оригінального бота на цей форк
 

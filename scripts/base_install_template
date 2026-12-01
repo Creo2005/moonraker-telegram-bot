@@ -1,4 +1,4 @@
-#  Please refer to the wiki(https://github.com/nlef/moonraker-telegram-bot/wiki) for detailed information on how to configure the bot
+#  All options (original and new in this fork) are described in https://github.com/Creo2005/moonraker-telegram-bot/blob/master/CONFIG.md
 #  and to https://github.com/Creo2005/moonraker-telegram-bot#readme for the options added in this fork
 
 [bot]

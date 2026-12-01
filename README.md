@@ -6,6 +6,8 @@ This is a fork of [nlef/moonraker-telegram-bot](https://github.com/nlef/moonrake
 Everything described in the [original wiki](https://github.com/nlef/moonraker-telegram-bot/wiki) works here as well.
 Below are only the changes and additions made in this fork.
 
+**All `telegram.conf` options** — original ones and those added in the fork (marked `new!`) — are described in one place: [CONFIG.md](CONFIG.md).
+
 ## What's changed
 
 **Telegram messages**
@@ -51,6 +53,8 @@ Below are only the changes and additions made in this fork.
 - `install.sh` works on Debian 13 / Ubuntu 24.04 (`libuv1` was renamed to `libuv1t64` there) as well as on older systems.
 
 ## New `telegram.conf` options
+
+Short list below; the full reference with every option is in [CONFIG.md](CONFIG.md).
 
 ```ini
 [bot]
@@ -166,7 +170,7 @@ git clone https://github.com/Creo2005/moonraker-telegram-bot.git
 ./moonraker-telegram-bot/scripts/install.sh
 ```
 
-Then configure `telegram.conf` as described in the [original wiki](https://github.com/nlef/moonraker-telegram-bot/wiki).
+Then configure `telegram.conf`: all options are described in [CONFIG.md](CONFIG.md).
 
 ## Switching from the original bot to this fork
 
