@@ -129,9 +129,11 @@ install_packages() {
   if apt-cache show libuv1t64 > /dev/null 2>&1; then
     LIBUV="libuv1t64"
   fi
-  PKGLIST="python3-virtualenv python3-numpy ${LIBUV} ffmpeg x264 libx264-dev libjpeg*-turbo libwebp-dev"
+  # PKGLIST must stay a literal list: Moonraker reads it from this file to install system packages on updates
+  # and does not expand shell variables, so libuv is added separately
+  PKGLIST="python3-virtualenv python3-numpy ffmpeg x264 libx264-dev libjpeg*-turbo libwebp-dev"
   report_status "Installing packages..."
-  sudo apt-get install --yes ${PKGLIST}
+  sudo apt-get install --yes ${PKGLIST} ${LIBUV}
 }
 
 fix_permissions() {

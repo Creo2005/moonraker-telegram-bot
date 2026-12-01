@@ -22,3 +22,13 @@ type: mjpeg
 #target_fps: 15
 #min_lapse_duration: 10
 #max_lapse_duration: 60
+# --- options added in the Creo2005 fork (defaults shown) ---
+#video_width: 0
+#hardware_encoding: auto
+#final_frame: true
+#final_frame_position: 10,250
+
+#[telegram_ui]
+#klippy_ready_message: false
+#error_logs_hint: false
+#log_visualizer_hint: false
