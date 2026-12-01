@@ -70,6 +70,7 @@ class Notifier:
         self._message_parts: List[str] = config.status_message_content.content
 
         self._last_height: float = 0.0
+        self._notify_lock: Optional[asyncio.Lock] = None
         self._last_percent: int = 0
         self._last_m117_status: str = ""
         self._last_tgnotify_status: str = ""
@@ -155,7 +156,9 @@ class Notifier:
                 await mess.edit_text(text=message, parse_mode=ParseMode.MARKDOWN_V2)
             return True
         except BadRequest as err:
-            if "not modified" in err.message.lower():
+            text = err.message.lower()
+            # "canceled by new edit message request": a newer edit of the same message won, nothing to resend
+            if "not modified" in text or "canceled by new edit" in text:
                 return True
             logger.warning("Status message can't be edited, sending a new one: %s", err.message)
             return False
@@ -243,16 +246,21 @@ class Notifier:
             photo.close()
 
     async def _notify(self, message: str, silent: bool, group_only: bool = False, manual: bool = False, finish: bool = False) -> None:
-        try:
-            if not self._cam_wrap.enabled:
-                await self._send_message(message, silent, manual)
-            else:
-                await self._send_photo(group_only, manual, message, silent)
-        except Exception as ex:
-            logger.error(ex)
-        finally:
-            if finish:
-                await self.reset_notifications()
+        # Taking a photo can take longer than the time between two progress steps; without the lock a slower,
+        # older update could overwrite a newer one in the status message.
+        if self._notify_lock is None:
+            self._notify_lock = asyncio.Lock()
+        async with self._notify_lock:
+            try:
+                if not self._cam_wrap.enabled:
+                    await self._send_message(message, silent, manual)
+                else:
+                    await self._send_photo(group_only, manual, message, silent)
+            except Exception as ex:
+                logger.error(ex)
+            finally:
+                if finish:
+                    await self.reset_notifications()
 
     # manual notification methods
     def send_error(self, message: str, logs_upload: bool = False) -> None:

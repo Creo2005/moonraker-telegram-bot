@@ -41,7 +41,8 @@ Below are only the changes and additions made in this fork.
   one more frame, so the video ends with the finished part and the head parked. Previously the last frame was taken
   in the middle of the end moves and the final view was missing.
 - Frames and videos no longer pile up on disk:
-  - they are removed after the video is sent, and also when the video is too big for Telegram, sending is disabled, the build fails or the print ends with an error;
+  - they are removed after the video is sent, and also when the video is too big for Telegram, sending is disabled or the print ends with an error;
+  - if building the video fails, the frames are kept and the bot offers to build the time-lapse again on its next start;
   - the video is kept only if it is not stored anywhere else (not sent and not copied to `copy_finished_timelapse_dir`);
   - leftovers after crashes and power loss that have not been touched for a day are removed when the bot starts.
 - If the video is larger than the Telegram limit (`max_upload_file_size`, 50 MB for regular bots), the bot re-encodes it
@@ -51,6 +52,7 @@ Below are only the changes and additions made in this fork.
 - python-telegram-bot 22.8, Pillow 13, websockets 17 and other up-to-date dependencies on Python 3.11+.
   Python 3.9 and 3.10 (Debian 11, Ubuntu 22.04) get the newest versions that still support them.
 - Wi-Fi/DNS drops are logged as a single line instead of a full traceback.
+- Time-lapses build with older ffmpeg too (Debian 11 / Raspberry Pi OS Bullseye ships 4.3).
 - `install.sh` works on Debian 13 / Ubuntu 24.04 (`libuv1` was renamed to `libuv1t64` there) as well as on older systems.
 
 ## New `telegram.conf` options

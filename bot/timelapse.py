@@ -251,6 +251,7 @@ class Timelapse:
 
     async def upload_timelapse(self, lapse_filename: str, info_mess, gcode_name_out: str = None) -> None:
         sent = False
+        encoded = False
         try:
             (
                 video_bytes,
@@ -260,6 +261,7 @@ class Timelapse:
                 video_path,
                 gcode_name,
             ) = await self._camera.create_timelapse(lapse_filename, lapse_filename if gcode_name_out is None else gcode_name_out, info_mess)
+            encoded = True
 
             if self._send_finished_lapse:
                 max_bytes = self._max_upload_file_size * 1024 * 1024
@@ -313,11 +315,16 @@ class Timelapse:
             self._camera.finish_lapse(lapse_filename, keep_video=keep_video)
         except Exception as ex:
             logger.warning("Failed to send time-lapse to telegram bot: %s", ex)
-            try:
-                self._camera.finish_lapse(lapse_filename, keep_video=False)
-            except Exception as clean_ex:
-                logger.warning("Failed to clean time-lapse files: %s", clean_ex)
-            await info_mess.edit_text(text=f"Failed to send time-lapse to telegram bot: {str(ex)}")
+            text = f"Failed to send time-lapse to telegram bot: {str(ex)}"
+            if encoded:
+                try:
+                    self._camera.finish_lapse(lapse_filename, keep_video=False)
+                except Exception as clean_ex:
+                    logger.warning("Failed to clean time-lapse files: %s", clean_ex)
+            else:
+                # Building the video failed: keep the frames, the bot offers to build the time-lapse again on its next start.
+                text += "\nThe frames are kept for 24 hours: restart the bot (e.g. after updating it) and it will offer to build this time-lapse again."
+            await info_mess.edit_text(text=text)
 
     async def _wait_motion_finished(self, timeout: int = 180) -> None:
         """Klipper reports "complete" when the file is read, while end-gcode moves (parking, bed lowering) may still be running."""

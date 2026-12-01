@@ -41,6 +41,16 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+@functools.lru_cache(maxsize=1)
+def _ffmpeg_cfr_opts() -> List[str]:
+    """Constant frame rate output. -fps_mode appeared in ffmpeg 5.1; older versions (Debian 11 ships 4.3) only know -vsync."""
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-h", "full"], capture_output=True, text=True, timeout=30, check=False).stdout
+    except Exception:  # pylint: disable=W0703
+        out = ""
+    return ["-fps_mode", "cfr"] if "-fps_mode" in out else ["-vsync", "cfr"]
+
+
 _STAMP_FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf")
 
 
@@ -697,7 +707,7 @@ class Camera:
                 cmd = [
                     "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                     *in_opts, "-f", "concat", "-safe", "0", "-i", list_path,
-                    *out_opts, "-fps_mode", "cfr", "-r", str(fps),
+                    *out_opts, *_ffmpeg_cfr_opts(), "-r", str(fps),
                     "-movflags", "+faststart", "-progress", "pipe:1", video_filepath,
                 ]
                 st_time = time.time()

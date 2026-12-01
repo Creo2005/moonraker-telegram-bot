@@ -37,7 +37,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** encode on an Intel GPU (VA-API) |
 | `[timelapse]` | [`final_frame`](#timelapse) | **new!** extra frame after the print, with the head parked |
 | `[timelapse]` | [`final_frame_position`](#timelapse) | **new!** take the final frame as soon as the head reaches the park position |
-| `[timelapse]` | [`cleanup`](#timelapse) | **changed!** also cleans up after failed builds, oversized videos and print errors |
+| `[timelapse]` | [`cleanup`](#timelapse) | **changed!** also cleans up after oversized videos and print errors; keeps the frames if the build fails |
 | `[telegram_ui]` | [`klippy_ready_message`](#telegram_ui) | **new!** "Klippy changed state to ready" — off by default |
 | `[telegram_ui]` | [`error_logs_hint`](#telegram_ui) | **new!** `/logs_upload` and `/logs` hints under errors — off by default |
 | `[telegram_ui]` | [`log_visualizer_hint`](#telegram_ui) | **new!** link to the Klipper Log Visualizer — off by default |
@@ -180,9 +180,10 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #   Folder to copy finished videos to (e.g. a network share). Default: not copied.
 #cleanup: true
 #   changed! Remove frames and the video when they are no longer needed. In the fork this also happens when the video
-#   is too big for Telegram, sending is disabled, the build fails or the print ends with an error; the video is kept
-#   only if it exists nowhere else (not sent and not copied). Leftovers untouched for a day are removed when the bot
-#   starts. Set to false to keep everything. Default: true.
+#   is too big for Telegram, sending is disabled or the print ends with an error; the video is kept only if it exists
+#   nowhere else (not sent and not copied). If building the video fails, the frames are kept and the bot offers to
+#   build it again on its next start. Leftovers untouched for a day are removed when the bot starts. Set to false to
+#   keep everything. Default: true.
 #height: 0
 #   Take a frame every N mm of Z height. Default: 0 (off).
 #time: 0
