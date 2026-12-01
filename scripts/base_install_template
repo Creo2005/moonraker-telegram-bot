@@ -1,4 +1,5 @@
 #  Please refer to the wiki(https://github.com/nlef/moonraker-telegram-bot/wiki) for detailed information on how to configure the bot
+#  and to https://github.com/Creo2005/moonraker-telegram-bot#readme for the options added in this fork
 
 [bot]
 server: localhost

@@ -1157,7 +1157,7 @@ async def help_command_no_confirm(effective_message: Message) -> None:
     mess = (
         await klippy.get_versions_info(bot_only=True)
         + ("\n".join([f"/{c} - {a}" for c, a in bot_commands().items()]))
-        + '\n\nPlease refer to the <a href="https://github.com/nlef/moonraker-telegram-bot/wiki">wiki</a> for additional information'
+        + '\n\nPlease refer to the <a href="https://github.com/Creo2005/moonraker-telegram-bot#readme">README</a> (fork changes and new options) and the <a href="https://github.com/nlef/moonraker-telegram-bot/wiki">wiki</a> for additional information'
     )
     await effective_message.reply_text(
         text=mess,

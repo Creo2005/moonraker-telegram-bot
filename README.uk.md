@@ -175,9 +175,15 @@ cd ~/moonraker-telegram-bot
 git remote set-url origin https://github.com/Creo2005/moonraker-telegram-bot.git
 git fetch origin
 git reset --hard origin/master
-~/moonraker-telegram-bot-env/bin/pip install -r scripts/requirements.txt
-sudo systemctl restart moonraker-telegram-bot
+./scripts/switch_to_fork.sh
 ```
+
+`switch_to_fork.sh` ставить Python-залежності, міняє `origin` у секції `[update_manager moonraker-telegram-bot]`
+файлу `~/printer_data/config/moonraker.conf` на цей форк (спершу робить копію файлу) і перезапускає Moonraker та бота.
+Якщо `moonraker.conf` лежить деінде, передайте шлях: `./scripts/switch_to_fork.sh /шлях/до/moonraker.conf`.
+
+> Замінити тільки git remote недостатньо: поки в `moonraker.conf` як `origin` вказано оригінальний репозиторій,
+> Fluidd/Mainsail показують оригінал, а кнопка «Recover» там повертає бота на оригінальний код.
 
 `git reset --hard` прибирає локальні правки коду бота, налаштування в `~/printer_data/config` не зачіпаються.
 
