@@ -35,3 +35,10 @@ def test_upgrade_keeps_settings(tmp_path, source, lang):
     assert ConfigWrapper(conf.as_posix()).configuration_errors == errors_before
     assert not needs_upgrade(conf)
     assert upgrade(conf, lang=lang) is None
+    # the user's own lines are all still there, in order
+    new_lines = iter(conf.read_text(encoding="utf-8").splitlines())
+    assert all(any(line == new for new in new_lines) for line in src.read_text(encoding="utf-8").splitlines() if line.strip())
+    # running again adds nothing
+    before_force = conf.read_text(encoding="utf-8")
+    upgrade(conf, lang=lang, force=True)
+    assert conf.read_text(encoding="utf-8").splitlines()[7:] == before_force.splitlines()[7:]

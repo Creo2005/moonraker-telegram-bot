@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import threading
 import time
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from datetime import datetime
 
@@ -58,7 +58,7 @@ def add_timestamp(img: Image.Image) -> Image.Image:
     """Date and time of the shot in the bottom right corner (white text with a black outline)."""
     try:
         text = datetime.now().strftime("%d.%m.%Y %H:%M")
-        size = max(12, img.height // 28)
+        size = max(12, min(img.height, img.width * 3 // 4) // 28)
         font = None
         for path in _STAMP_FONTS:
             try:
@@ -75,6 +75,37 @@ def add_timestamp(img: Image.Image) -> Image.Image:
     except Exception as ex:  # a missing stamp must never break the photo
         logger.warning("Failed to draw timestamp: %s", ex)
     return img
+
+
+_INVERSE = {Image.Transpose.ROTATE_90: Image.Transpose.ROTATE_270, Image.Transpose.ROTATE_270: Image.Transpose.ROTATE_90}
+
+
+def stamp_raw_frame(jpeg: bytes, flip_v: bool, flip_h: bool, rotate: "Optional[Image.Transpose]") -> bytes:
+    """Put the date and time on a time-lapse frame that is stored as the camera sent it.
+
+    The frame is rotated and flipped only when the video is built, so the stamp is drawn on a transparent layer of the
+    final orientation, turned back into the camera orientation and laid over the frame: in the video it ends up in the
+    bottom right corner, readable.
+    """
+    try:
+        with Image.open(BytesIO(jpeg)) as src:
+            img = src.convert("RGB")
+        quarter = rotate in (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270)
+        final_size = (img.height, img.width) if quarter else img.size
+        layer = add_timestamp(Image.new("RGBA", final_size, (0, 0, 0, 0)))
+        if rotate:
+            layer = layer.transpose(_INVERSE.get(rotate, rotate))
+        if flip_h:
+            layer = layer.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if flip_v:
+            layer = layer.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        img.paste(layer, (0, 0), layer)
+        out = BytesIO()
+        img.save(out, format="JPEG", quality=92)
+        return out.getvalue()
+    except Exception as ex:  # pylint: disable=W0703
+        logger.warning("Failed to stamp time-lapse frame: %s", ex)
+        return jpeg
 
 
 def cam_light_toggle(func):
@@ -143,6 +174,7 @@ class Camera:
         self._vaapi_device: str = "/dev/dri/renderD128"
         self._vaapi_ok: bool = config.timelapse.hardware_encoding == "auto" and os.access(self._vaapi_device, os.R_OK | os.W_OK)
         self._photo_timestamp: bool = config.camera.timestamp
+        self._lapse_timestamp: bool = config.timelapse.timestamp
 
         self._target_fps: int = 15
         self._limit_fps: bool = False
@@ -938,8 +970,11 @@ class MjpegCamera(Camera):
 
             if photo.getbuffer().nbytes > 0:
                 filename = f"{self.lapse_dir}/{time.time()}.{self._img_extension}"
+                data = photo.getvalue()
+                if self._lapse_timestamp:
+                    data = stamp_raw_frame(data, self._flip_vertically, self._flip_horizontally, getattr(self, "_rotate_code_mjpeg", None))
                 with open(filename, "wb") as outfile:
-                    outfile.write(photo.getvalue())
+                    outfile.write(data)
             else:
                 self._lapse_missed_frames += 1
 

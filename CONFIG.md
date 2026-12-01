@@ -10,20 +10,24 @@ The file lives in the Klipper config folder (usually `~/printer_data/config/tele
 use the default values shown here. The blocks below can be copied into the file as they are; remove `#` in front of
 an option to set it.
 
-**Upgrading an existing config.** On its first start after the update, the bot rewrites `telegram.conf` once
-so that it lists every option from this page:
-- the old file is kept next to it as `telegram.conf.bak-<date>-<time>`;
-- every option you had set is carried over with its value, everything else is commented out with its default and
-  description, so new options (`new!`) are visible right in the file;
-- options the bot doesn't know are kept as they were, `[include ...]` sections and the included files are not touched;
-- the bot sends a message to the chat with the backup name and the list of new options.
+**Upgrading an existing config.** On its first start after the update, the bot adds to `telegram.conf` once:
+- your lines and comments stay as they were, in the same order;
+- below every option you set, its description from this page is added;
+- options you don't have are added at the end of their section, commented out with their default and description,
+  and sections you don't have are added commented out at the end of the file, so new options (`new!`) are visible
+  right in the file;
+- the old file is kept next to it as `telegram.conf.bak-<date>-<time>`, `[include ...]` files are not touched;
+- the bot sends a message to the chat with the backup name.
 
-The file is rewritten only once (it gets the line `# layout: full-v1`); after that your edits are left alone.
-Comments you had in the old file stay only in the backup. To get the descriptions in Ukrainian, or to rewrite the
-file again, run:
+This happens only once (the file gets the line `# layout: full-v2`). A file rewritten by the first version of this
+upgrade (`# layout: full-v1`, it dropped your comments) is repaired: your comments and layout are taken from the backup
+it made, your current settings are kept.
+
+The descriptions are added in English. To get them in Ukrainian, run this instead of restarting the bot after the
+update; `--force` adds options that appeared in later versions to an already upgraded file:
 
 ```bash
-~/moonraker-telegram-bot-env/bin/python ~/moonraker-telegram-bot/bot/config_upgrade.py -c ~/printer_data/config/telegram.conf --lang uk --force
+~/moonraker-telegram-bot-env/bin/python ~/moonraker-telegram-bot/bot/config_upgrade.py -c ~/printer_data/config/telegram.conf --lang uk
 sudo systemctl restart moonraker-telegram-bot
 ```
 
@@ -33,6 +37,7 @@ sudo systemctl restart moonraker-telegram-bot
 |---|---|---|
 | `[bot]` | [`max_upload_file_size`](#bot) | **new!** Telegram upload limit; bigger time-lapses are re-encoded to fit |
 | `[camera]` | [`timestamp`](#camera) | **new!** date and time on chat photos |
+| `[timelapse]` | [`timestamp`](#timelapse) | **new!** date and time on time-lapse frames |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** downscale the time-lapse video |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** encode on an Intel GPU (VA-API) |
 | `[timelapse]` | [`final_frame`](#timelapse) | **new!** extra frame after the print, with the head parked |
@@ -124,8 +129,8 @@ host: http://localhost:8080/?action=stream
 #host_snapshot:
 #   Snapshot address for type mjpeg. Default: "host" with "stream" replaced by "snapshot".
 #timestamp: true
-#   new! Date and time of the shot in the bottom right corner of photos sent to the chat
-#   (not on time-lapse frames). Default: true.
+#   new! Date and time of the shot in the bottom right corner of photos sent to the chat. For time-lapse frames
+#   see timestamp in [timelapse]. Default: true.
 #fps:
 #   Stream frame rate, used for the /video command. Default: not set (15 is assumed for mjpeg).
 #flip_vertically: false
@@ -211,6 +216,9 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #   the moment the head reaches it, before any later end-gcode moves such as lowering the bed. After that no more
 #   frames are taken for this print.
 #   Default: empty (frame when the printer has fully stopped).
+#timestamp: true
+#   new! Date and time in the bottom right corner of every time-lapse frame, so the video shows when each moment
+#   was printed. MJPEG cameras (type: mjpeg). Default: true.
 #send_finished_lapse: true
 #   Send the finished video to the chat. Default: true.
 #after_lapse_gcode:

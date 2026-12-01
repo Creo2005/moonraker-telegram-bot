@@ -27,6 +27,7 @@ type: mjpeg
 #hardware_encoding: auto
 #final_frame: true
 #final_frame_position: 10,250
+#timestamp: true
 
 #[telegram_ui]
 #klippy_ready_message: false

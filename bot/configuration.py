@@ -346,6 +346,7 @@ class TimelapseConfig(ConfigHelper):
         "hardware_encoding",
         "final_frame",
         "final_frame_position",
+        "timestamp",
     ]
 
     def _parse_xy(self, value: str) -> "Optional[Tuple[float, float]]":
@@ -385,6 +386,8 @@ class TimelapseConfig(ConfigHelper):
         # without waiting for later end-gcode moves (e.g. lowering the bed). Empty = wait until the printer stops.
         self.final_frame_position: Optional[Tuple[float, float]] = self._parse_xy(self._get_str("final_frame_position", default=""))
         self.hardware_encoding: str = self._get_str("hardware_encoding", default="auto", allowed_values=["auto", "off"])
+        # date and time on every time-lapse frame (MJPEG cameras)
+        self.timestamp: bool = self._get_boolean("timestamp", default=True)
 
         self._init_paths()
 

@@ -22,7 +22,7 @@ Below are only the changes and additions made in this fork.
   It turns `klippy.log` into graphs (MCU load, bandwidth, retransmits, CAN errors, temperatures, shutdowns) and shows the
   config and the lines around a shutdown. The log is processed locally in your browser and is not uploaded anywhere:
   get `klippy.log` with `/logs` and drop it on the page.
-- Chat photos have the date and time of the shot in the bottom right corner (can be turned off, see below).
+- Chat photos and time-lapse frames have the date and time of the shot in the bottom right corner (can be turned off, see below).
 
 **Time-lapse**
 - The video is built by ffmpeg directly from the JPEG frames (MJPEG cameras: crowsnest / ustreamer / mjpg-streamer).
@@ -88,6 +88,8 @@ hardware_encoding: auto
 final_frame: true
 # X,Y where the final frame is taken (see below). Default: empty
 final_frame_position:
+# Date and time on every time-lapse frame (MJPEG cameras). Default: true
+timestamp: true
 ```
 
 > **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB
@@ -211,7 +213,7 @@ install_script: scripts/install.sh
 
 Then restart Moonraker: `sudo systemctl restart moonraker`.
 
-On its first start after the update the bot rewrites `telegram.conf` once so that it lists every option, keeping your settings and saving the old file as `telegram.conf.bak-<date>-<time>`; see [Upgrading an existing config](CONFIG.md#telegramconf--full-configuration-reference).
+On its first start after the update the bot adds the description of your options and every missing option (commented out) to `telegram.conf` once, keeping your lines and comments and saving the old file as `telegram.conf.bak-<date>-<time>`; see [Upgrading an existing config](CONFIG.md#telegramconf--full-configuration-reference).
 
 ---
 

@@ -1235,10 +1235,13 @@ async def send_config_upgrade_message(bot: telegram.Bot) -> None:
     if config_upgrade_result is None:
         return
     res = config_upgrade_result
-    mess = (
-        f"telegram.conf now lists every option the bot understands. Your {len(res.carried)} settings were carried over, "
-        f"the previous file is saved as <code>{res.backup.name}</code>."
-    )
+    if res.repaired:
+        mess = f"Your comments in telegram.conf were restored from <code>{res.backup.name}</code>; your settings are unchanged."
+    else:
+        mess = (
+            f"telegram.conf now lists every option the bot understands; your lines and comments are kept. "
+            f"The previous file is saved as <code>{res.backup.name}</code>."
+        )
     if res.new_options:
         mess += "\nNew options, working with their defaults: " + ", ".join(f"<code>{opt}</code>" for opt in res.new_options)
     if res.unknown:
