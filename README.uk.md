@@ -208,4 +208,6 @@ install_script: scripts/install.sh
 
 Після зміни перезапустіть Moonraker: `sudo systemctl restart moonraker`.
 
+Під час першого старту після оновлення бот один раз переписує `telegram.conf` так, щоб у ньому були всі параметри: ваші налаштування переносяться, а старий файл зберігається як `telegram.conf.bak-<дата>-<час>`. Докладно — в [CONFIG.uk.md](CONFIG.uk.md).
+
 Оригінальний README автора — в [англійській версії](README.md) (внизу, під спойлером).

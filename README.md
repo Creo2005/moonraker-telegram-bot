@@ -208,6 +208,8 @@ install_script: scripts/install.sh
 
 Then restart Moonraker: `sudo systemctl restart moonraker`.
 
+On its first start after the update the bot rewrites `telegram.conf` once so that it lists every option, keeping your settings and saving the old file as `telegram.conf.bak-<date>-<time>`; see [Upgrading an existing config](CONFIG.md#telegramconf--full-configuration-reference).
+
 ---
 
 <details>

@@ -27,12 +27,13 @@ import emoji
 import httpx
 import orjson
 import telegram
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, MessageEntity, ReplyKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, MessageEntity, ReplyKeyboardMarkup, Update
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest
 from telegram.ext import Application, CallbackContext, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 from camera import Camera, FFmpegCamera, MjpegCamera
+from config_upgrade import REFERENCE_URL, UpgradeResult, upgrade as upgrade_config
 from configuration import ConfigWrapper
 from klippy import Klippy, PowerDevice
 from notifications import LOG_VISUALIZER_URL, Notifier
@@ -112,6 +113,8 @@ a_scheduler = AsyncIOScheduler(
 a_scheduler.add_listener(errors_listener, EVENT_JOB_ERROR)
 
 configWrap: ConfigWrapper
+config_upgrade_result: Optional[UpgradeResult] = None
+config_upgrade_error: str = ""
 main_pid = os.getpid()
 cameraWrap: Camera
 timelapse: Timelapse
@@ -1203,6 +1206,8 @@ async def greeting_message(bot: telegram.Bot) -> None:
     if configWrap.secrets.chat_id == 0:
         return
 
+    await send_config_upgrade_message(bot)
+
     if configWrap.telegram_ui.send_greeting_message:
         response = await klippy.check_connection()
         mess = ""
@@ -1224,6 +1229,25 @@ async def greeting_message(bot: telegram.Bot) -> None:
     await bot.set_my_commands(commands=prepare_commands_list(await klippy.get_macros_force(), configWrap.telegram_ui.include_macros_in_command_list))
     await klippy.add_bot_announcements_feed()
     await check_unfinished_lapses(bot)
+
+
+async def send_config_upgrade_message(bot: telegram.Bot) -> None:
+    if config_upgrade_result is None:
+        return
+    res = config_upgrade_result
+    mess = (
+        f"telegram.conf now lists every option the bot understands. Your {len(res.carried)} settings were carried over, "
+        f"the previous file is saved as <code>{res.backup.name}</code>."
+    )
+    if res.new_options:
+        mess += "\nNew options, working with their defaults: " + ", ".join(f"<code>{opt}</code>" for opt in res.new_options)
+    if res.unknown:
+        mess += "\nKept, but not known to the bot: " + ", ".join(f"<code>{opt}</code>" for opt in res.unknown)
+    mess += f'\n<a href="{REFERENCE_URL.format("CONFIG.md")}">All options</a>'
+    try:
+        await bot.send_message(configWrap.secrets.chat_id, text=mess, parse_mode=ParseMode.HTML, link_preview_options=LinkPreviewOptions(is_disabled=True), disable_notification=True)
+    except Exception as err:  # pylint: disable=W0703
+        logger.warning("Could not send the config upgrade message: %s", err)
 
 
 def get_local_ip():
@@ -1331,6 +1355,11 @@ if __name__ == "__main__":
     # Todo: os.chdir(Path(sys.path[0]).parent.absolute())
     os.chdir(sys.path[0])
 
+    try:
+        config_upgrade_result = upgrade_config(Path(system_args.configfile))
+    except Exception as err:  # pylint: disable=W0703
+        config_upgrade_error = f"telegram.conf was not upgraded to the full layout: {err}"
+
     configWrap = ConfigWrapper(system_args.configfile)
     configWrap.bot_config.log_path_update(system_args.logfile)
     configWrap.dump_config_to_log()
@@ -1347,6 +1376,11 @@ if __name__ == "__main__":
     logging.getLogger("httpx").addHandler(rotating_handler)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("httpcore").addHandler(rotating_handler)
+
+    if config_upgrade_result:
+        logger.info("telegram.conf rewritten with every option listed, backup: %s", config_upgrade_result.backup)
+    if config_upgrade_error:
+        logger.warning(config_upgrade_error)
 
     if configWrap.parsing_errors or configWrap.unknown_fields:
         logger.error(configWrap.parsing_errors + "\n" + configWrap.unknown_fields)

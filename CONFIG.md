@@ -6,9 +6,26 @@ Every option the bot understands, with its default value. Options marked **`new!
 options marked **`changed!`** behave differently than in the original bot. Everything else works exactly as in the
 [original bot](https://github.com/nlef/moonraker-telegram-bot).
 
-The file lives in the Klipper config folder (usually `~/printer_data/config/telegram.conf`). Updates never change it:
-options you don't set use the default values shown here, so you only need to add the lines you want to change.
-The blocks below can be copied into the file as they are; remove `#` in front of an option to set it.
+The file lives in the Klipper config folder (usually `~/printer_data/config/telegram.conf`). Options you don't set
+use the default values shown here. The blocks below can be copied into the file as they are; remove `#` in front of
+an option to set it.
+
+**Upgrading an existing config.** On its first start after the update, the bot rewrites `telegram.conf` once
+so that it lists every option from this page:
+- the old file is kept next to it as `telegram.conf.bak-<date>-<time>`;
+- every option you had set is carried over with its value, everything else is commented out with its default and
+  description, so new options (`new!`) are visible right in the file;
+- options the bot doesn't know are kept as they were, `[include ...]` sections and the included files are not touched;
+- the bot sends a message to the chat with the backup name and the list of new options.
+
+The file is rewritten only once (it gets the line `# layout: full-v1`); after that your edits are left alone.
+Comments you had in the old file stay only in the backup. To get the descriptions in Ukrainian, or to rewrite the
+file again, run:
+
+```bash
+~/moonraker-telegram-bot-env/bin/python ~/moonraker-telegram-bot/bot/config_upgrade.py -c ~/printer_data/config/telegram.conf --lang uk --force
+sudo systemctl restart moonraker-telegram-bot
+```
 
 ## What's new or changed in the fork
 
