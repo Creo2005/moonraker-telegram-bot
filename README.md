@@ -13,6 +13,7 @@ Below are only the changes and additions made in this fork.
 **Telegram messages**
 - Print status is a single message: the photo and the text below it are updated in place with one request.
 - If the status message is deleted, the bot sends a new one instead of silently stopping status updates.
+- Progress notifications by height (`[progress_notification] height`) work with fractional values such as 0.2 or 0.5 and below 1 mm; in the original bot they never fired for them.
 - Service messages are off by default and can be turned back on in the config (see below):
   - "Klippy changed state to ready";
   - the "Upload logs to analyzer /logs_upload" and "Send logs to chat /logs" hints in error messages.

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from io import BytesIO
 import logging
+import math
 from pathlib import Path
 import re
 from typing import Dict, List, Optional, Tuple, Union
@@ -21,6 +22,15 @@ logger = logging.getLogger(__name__)
 
 # Klipper Log Visualizer by Sineos: graphs from klippy.log, processed locally in the browser
 LOG_VISUALIZER_URL = "https://sineos.github.io"
+
+
+def step_crossed(value: float, last: float, step: float) -> bool:
+    """True when value has reached the next multiple of step above last (0.6 for step 0.2 after 0.4, 10 for step 5 after 7).
+
+    Works for fractional steps and for values that jump over a multiple between two updates.
+    """
+    eps = 1e-6
+    return math.floor(value / step + eps) > math.floor(last / step + eps)
 
 
 class Notifier:
@@ -59,7 +69,7 @@ class Notifier:
         self._status_message_m117_update: bool = config.telegram_ui.status_message_m117_update
         self._message_parts: List[str] = config.status_message_content.content
 
-        self._last_height: int = 0
+        self._last_height: float = 0.0
         self._last_percent: int = 0
         self._last_m117_status: str = ""
         self._last_tgnotify_status: str = ""
@@ -369,22 +379,23 @@ class Notifier:
         # else:
         #     self._notify(mess, self._silent_progress, self._group_only)
 
-    def schedule_notification(self, progress: int = 0, position_z: int = 0) -> None:
+    def schedule_notification(self, progress: int = 0, position_z: float = 0.0) -> None:
         if not self._klippy.printing or self._klippy.printing_duration <= 0.0 or (self._height == 0 and self._percent == 0):
             return
 
         notify = False
-        if progress != 0 and self._percent != 0:
+        if progress > 0 and self._percent > 0:
             if progress < self._last_percent - self._percent:
-                self._last_percent = progress
-            if progress % self._percent == 0 and progress > self._last_percent:
+                self._last_percent = 0
+            if step_crossed(progress, self._last_percent, self._percent):
                 self._last_percent = progress
                 notify = True
 
-        if position_z != 0 and self._height != 0:
-            if position_z < self._last_height - self._height:
+        if position_z > 0.0 and self._height > 0.0:
+            # A big drop means a new object or print; small ones are z-hops, which must not count as new layers.
+            if position_z < self._last_height - max(self._height, 2.0):
                 self._last_height = position_z
-            if position_z % self._height == 0 and position_z > self._last_height:
+            if step_crossed(position_z, self._last_height, self._height):
                 self._last_height = position_z
                 notify = True
 
