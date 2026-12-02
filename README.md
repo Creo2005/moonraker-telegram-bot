@@ -53,6 +53,7 @@ Below are only the changes and additions made in this fork.
   Python 3.9 and 3.10 (Debian 11, Ubuntu 22.04) get the newest versions that still support them.
 - Wi-Fi/DNS drops are logged as a single line instead of a full traceback.
 - Time-lapses build with older ffmpeg too (Debian 11 / Raspberry Pi OS Bullseye ships 4.3).
+- All frames of a print go into one time-lapse even if end-gcode clears the file name (`SDCARD_RESET_FILE`) or the same file is printed again; before, the video could end up with only the last frames.
 - `install.sh` works on Debian 13 / Ubuntu 24.04 (`libuv1` was renamed to `libuv1t64` there) as well as on older systems.
 
 ## New `telegram.conf` options

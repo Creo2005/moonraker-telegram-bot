@@ -168,6 +168,7 @@ class Camera:
 
         # Todo: refactor into timelapse class
         self._base_dir: str = config.timelapse.base_dir
+        self._lapse_name: str = ""  # fixed for the whole print once the first frame is taken
         self._ready_dir: str = config.timelapse.ready_dir
         self._cleanup: bool = config.timelapse.cleanup
         self._lapse_video_width: int = config.timelapse.video_width
@@ -251,7 +252,30 @@ class Camera:
 
     @property
     def lapse_dir(self) -> str:
-        return f"{self._base_dir}/{self._klippy.printing_filename_with_time}"
+        return f"{self._base_dir}/{self._lapse_name or self._klippy.printing_filename_with_time}"
+
+    def freeze_lapse_name(self) -> str:
+        """Fix the frames folder of the current print.
+
+        The name used to be recomputed for every frame from the file name and its start time in the Moonraker
+        metadata. Both can change during a print: end-gcode with SDCARD_RESET_FILE clears the file name before the
+        final frame, and right after the start the metadata may still hold the previous print's start time. Frames
+        then ended up in different folders and the video was built from the last few only.
+        """
+        if self._lapse_name or not self._klippy.printing_filename:
+            return self._lapse_name
+        name = self._klippy.printing_filename_with_time
+        folder = Path(self._base_dir) / name
+        if folder.is_dir():
+            # a folder left by an earlier print of the same file (stale start time in the metadata)
+            started = time.time() - max(self._klippy.printing_duration, 0.0) - 900
+            if any(item.stat().st_mtime < started for item in folder.iterdir()):
+                name = f"{self._klippy.printing_filename}_{datetime.now():%Y-%m-%d_%H-%M}"
+        self._lapse_name = name
+        return name
+
+    def reset_lapse_name(self) -> None:
+        self._lapse_name = ""
 
     @property
     def light_requests(self) -> int:
@@ -507,6 +531,7 @@ class Camera:
     def take_lapse_photo(self, gcode: str = "") -> None:
         logger.debug("Take_lapse_photo called with gcode `%s`", gcode)
         # Todo: check for space available?
+        self.freeze_lapse_name()
         Path(self.lapse_dir).mkdir(parents=True, exist_ok=True)
         # never add self in params there!
         raw_frame = self._take_raw_frame(rgb=False)
@@ -960,6 +985,7 @@ class MjpegCamera(Camera):
     def take_lapse_photo(self, gcode: str = "") -> None:
         logger.debug("Take_lapse_photo called with gcode `%s`", gcode)
         # Todo: check for space available?
+        self.freeze_lapse_name()
         Path(self.lapse_dir).mkdir(parents=True, exist_ok=True)
         with self.take_photo(force_rotate=False) as photo:
             if gcode:

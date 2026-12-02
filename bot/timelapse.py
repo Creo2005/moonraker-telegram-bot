@@ -52,6 +52,7 @@ class Timelapse:
         self._final_frame: bool = config.timelapse.final_frame
         self._final_frame_position = config.timelapse.final_frame_position
         self._final_frame_taken: bool = False
+        self._gcode_name: str = ""  # file of the running time-lapse, kept if end-gcode clears it
         self._final_watch_task = None
 
         self._silent_progress: bool = config.telegram_ui.silent_progress
@@ -172,6 +173,8 @@ class Timelapse:
         self._running = new_val
         self._paused = False
         if new_val:
+            self._camera.reset_lapse_name()
+            self._gcode_name = self._klippy.printing_filename
             self._add_timelapse_timer()
             self._camera.lapse_missed_frames = 0
             self._final_frame_taken = False
@@ -211,6 +214,7 @@ class Timelapse:
             logger.debug("final frame already taken, no more frames for this print")
             return
 
+        self._gcode_name = self._klippy.printing_filename
         gcode_command = self._after_photo_gcode if gcode and self._after_photo_gcode else ""
 
         if self._height > 0.0 and (position_z >= self._last_height + self._height or 0.0 < position_z < self._last_height - self._height):
@@ -394,16 +398,20 @@ class Timelapse:
 
     def take_final_frame_now(self) -> None:
         """Final frame now: the head reached final_frame_position, or a macro sent RESPOND PREFIX=timelapse MSG=final_frame."""
-        if not self._enabled or not self._klippy.printing_filename:
+        if not self._enabled or not (self._klippy.printing_filename or self._gcode_name):
             return
         self._final_frame_taken = True
         self._executors_pool.submit(self._camera.take_lapse_photo).add_done_callback(logging_callback)
         logger.info("Final time-lapse frame taken (park position or macro)")
 
     async def _send_lapse(self, final_frame: bool = False) -> None:
-        if not self._enabled or not self._klippy.printing_filename:
+        if not self._enabled or not (self._klippy.printing_filename or self._gcode_name):
             logger.debug("lapse is inactive for enabled %s or file undefined", self.enabled)
             return
+
+        # Take the names now: end-gcode may clear the file name (SDCARD_RESET_FILE) while we wait for the final frame.
+        lapse_filename = self._camera.freeze_lapse_name() or self._klippy.printing_filename_with_time
+        gcode_name = self._klippy.printing_filename or self._gcode_name
 
         if final_frame and self._final_frame:
             if self._final_watch_task and not self._final_watch_task.done():
@@ -413,9 +421,6 @@ class Timelapse:
             self._stop_final_watch()
             if not self._final_frame_taken:
                 await self._take_final_frame()
-
-        lapse_filename = self._klippy.printing_filename_with_time
-        gcode_name = self._klippy.printing_filename
 
         info_mess: Message = await self._bot.send_message(
             chat_id=self._chat_id,
