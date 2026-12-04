@@ -17,3 +17,6 @@ You can also run pre-commit manually on all files:
 ```shell
 pre-commit run --all-files
 ```
+
+# Commit messages
+Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:` ...). Releases, versions and CHANGELOG.md are made from them automatically.
