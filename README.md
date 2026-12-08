@@ -93,6 +93,9 @@ final_frame_position:
 timestamp: true
 # Delete the print status message once the time-lapse video is in the chat. Default: false
 delete_status_message: false
+# Folder for the full-size video when it is bigger than max_upload_file_size, e.g. ~/printer_data/timelapse.
+# Default: empty (not saved)
+save_oversized_dir:
 ```
 
 > **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB

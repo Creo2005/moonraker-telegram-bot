@@ -38,6 +38,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[bot]` | [`max_upload_file_size`](#bot) | **new!** Telegram upload limit; bigger time-lapses are re-encoded to fit |
 | `[camera]` | [`timestamp`](#camera) | **new!** date and time on chat photos |
 | `[timelapse]` | [`timestamp`](#timelapse) | **new!** date and time on time-lapse frames |
+| `[timelapse]` | [`save_oversized_dir`](#timelapse) | **new!** keep the full-size video on the host when it is bigger than the Telegram limit |
 | `[timelapse]` | [`delete_status_message`](#timelapse) | **new!** delete the print status message after the time-lapse is sent |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** downscale the time-lapse video |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** encode on an Intel GPU (VA-API) |
@@ -184,6 +185,11 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #   Where frames and the video are kept while building. /tmp/timelapse keeps them in RAM and spares the SD card.
 #copy_finished_timelapse_dir:
 #   Folder to copy finished videos to (e.g. a network share). Default: not copied.
+#save_oversized_dir:
+#   new! Folder on the host for the full-size video when it is bigger than max_upload_file_size, e.g.
+#   ~/printer_data/timelapse (with moonraker-timelapse installed, Fluidd/Mainsail show this folder and can download
+#   from it). The copy is made before the video is shrunk to fit Telegram, and the chat caption shows where it is.
+#   Default: empty (not saved).
 #cleanup: true
 #   changed! Remove frames and the video when they are no longer needed. In the fork this also happens when the video
 #   is too big for Telegram, sending is disabled or the print ends with an error; the video is kept only if it exists

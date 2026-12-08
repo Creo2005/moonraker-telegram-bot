@@ -3,6 +3,8 @@ import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import gc
 import logging
+from pathlib import Path
+import shutil
 from typing import Awaitable, Callable, Optional
 
 from apscheduler.schedulers.base import BaseScheduler  # type: ignore
@@ -49,6 +51,7 @@ class Timelapse:
 
         self._after_lapse_gcode: str = config.timelapse.after_lapse_gcode
         self._send_finished_lapse: bool = config.timelapse.send_finished_lapse
+        self._oversized_dir: str = config.timelapse.oversized_dir
         self._after_photo_gcode: str = config.timelapse.after_photo_gcode
         self._final_frame: bool = config.timelapse.final_frame
         self._final_frame_position = config.timelapse.final_frame_position
@@ -256,6 +259,26 @@ class Timelapse:
                 replace_existing=True,
             )
 
+    def _copy_oversized(self, video_path: str, lapse_filename: str) -> str:
+        target_dir = Path(self._oversized_dir).expanduser()
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target = target_dir / f"{Path(lapse_filename).name}.mp4"
+        shutil.copy2(video_path, target)
+        return str(target)
+
+    async def _save_oversized(self, video_path: str, lapse_filename: str, info_mess) -> str:
+        """Keep the full-size video in [timelapse] save_oversized_dir before it is shrunk for Telegram."""
+        if not self._oversized_dir:
+            return ""
+        await info_mess.edit_text(text=f"Time-lapse is bigger than {self._max_upload_file_size} MB, saving the full-size video")
+        try:
+            saved = await asyncio.get_running_loop().run_in_executor(None, self._copy_oversized, video_path, lapse_filename)
+            logger.info("Full-size time-lapse saved to %s", saved)
+            return saved
+        except Exception as copy_ex:  # pylint: disable=W0703
+            logger.warning("Failed to save the full-size time-lapse to %s: %s", self._oversized_dir, copy_ex)
+            return ""
+
     async def upload_timelapse(self, lapse_filename: str, info_mess, gcode_name_out: str = None) -> None:
         sent = False
         encoded = False
@@ -272,7 +295,9 @@ class Timelapse:
 
             if self._send_finished_lapse:
                 max_bytes = self._max_upload_file_size * 1024 * 1024
+                saved_full = ""
                 if len(video_bytes) > max_bytes:
+                    saved_full = await self._save_oversized(video_path, lapse_filename, info_mess)
                     try:
                         video_bytes = await self._camera.fit_video_to_size(video_path, max_bytes, info_mess)
                     except Exception as fit_ex:
@@ -281,11 +306,13 @@ class Timelapse:
                 await info_mess.edit_text(text="Uploading time-lapse")
 
                 if len(video_bytes) > max_bytes:
-                    await info_mess.edit_text(text=f"Telegram bots have a {self._max_upload_file_size}mb filesize restriction, please retrieve the timelapse from the configured folder\n{video_path}")
+                    await info_mess.edit_text(text=f"Telegram bots have a {self._max_upload_file_size}mb filesize restriction, please retrieve the timelapse from the configured folder\n{saved_full or video_path}")
                 else:
                     lapse_caption = f"time-lapse of {gcode_name}"
                     if self._camera.lapse_missed_frames > 0:
                         lapse_caption += f"\n{self._camera.lapse_missed_frames} frames missed"
+                    if saved_full:
+                        lapse_caption += f"\nFull-size video: {saved_full}"
                     await self._bot.send_video(
                         self._chat_id,
                         video=video_bytes,

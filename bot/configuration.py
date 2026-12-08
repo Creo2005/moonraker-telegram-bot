@@ -328,6 +328,7 @@ class TimelapseConfig(ConfigHelper):
     _KNOWN_ITEMS = [
         "basedir",
         "copy_finished_timelapse_dir",
+        "save_oversized_dir",
         "cleanup",
         "manual_mode",
         "height",
@@ -365,6 +366,8 @@ class TimelapseConfig(ConfigHelper):
         self.enabled: bool = config.has_section(self._section)
         self.base_dir: str = self._get_str("basedir", default="~/moonraker-telegram-bot-timelapse")
         self.ready_dir: str = self._get_str("copy_finished_timelapse_dir", default="")
+        # full-size copy of videos bigger than the Telegram limit, before they are shrunk to fit
+        self.oversized_dir: str = self._get_str("save_oversized_dir", default="")
         self.cleanup: bool = self._get_boolean("cleanup", default=True)
         self.height: float = self._get_float("height", default=0.0, min_value=0.0)
         self.interval: int = self._get_int("time", default=0, min_value=0)

@@ -37,6 +37,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[bot]` | [`max_upload_file_size`](#bot) | **new!** ліміт Telegram; більший таймлапс перекодовується, щоб влізти |
 | `[camera]` | [`timestamp`](#camera) | **new!** дата й час на фото в чаті |
 | `[timelapse]` | [`timestamp`](#timelapse) | **new!** дата й час на кадрах таймлапсу |
+| `[timelapse]` | [`save_oversized_dir`](#timelapse) | **new!** зберігати повнорозмірне відео на хості, якщо воно більше за ліміт Telegram |
 | `[timelapse]` | [`delete_status_message`](#timelapse) | **new!** видаляти повідомлення про перебіг друку після відео |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** зменшення відео таймлапсу |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** кодування на відеоядрі Intel (VA-API) |
@@ -184,6 +185,11 @@ host: http://localhost:8080/?action=stream
 #   Де лежать кадри й відео під час збирання. /tmp/timelapse тримає їх в оперативній пам'яті й береже SD-карту.
 #copy_finished_timelapse_dir:
 #   Папка, куди копіювати готові відео (наприклад, мережева). За замовчуванням: не копіювати.
+#save_oversized_dir:
+#   new! Папка на хості для повнорозмірного відео, якщо воно більше за max_upload_file_size, напр.
+#   ~/printer_data/timelapse (якщо встановлено moonraker-timelapse, Fluidd/Mainsail показують цю папку й дають
+#   завантажити звідти). Копія робиться до того, як відео зменшується для Telegram, а в підписі в чаті видно, де вона.
+#   За замовчуванням: порожньо (не зберігати).
 #cleanup: true
 #   changed! Видаляти кадри й відео, коли вони більше не потрібні. У форку це відбувається й тоді, коли відео
 #   завелике для Telegram, відправку вимкнено або друк закінчився помилкою; відео лишається, тільки якщо воно

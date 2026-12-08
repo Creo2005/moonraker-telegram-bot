@@ -29,6 +29,7 @@ type: mjpeg
 #final_frame_position: 10,250
 #timestamp: true
 #delete_status_message: false
+#save_oversized_dir: ~/printer_data/timelapse
 
 #[telegram_ui]
 #klippy_ready_message: false
