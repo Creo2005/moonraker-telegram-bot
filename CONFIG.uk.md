@@ -37,6 +37,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[bot]` | [`max_upload_file_size`](#bot) | **new!** ліміт Telegram; більший таймлапс перекодовується, щоб влізти |
 | `[camera]` | [`timestamp`](#camera) | **new!** дата й час на фото в чаті |
 | `[timelapse]` | [`timestamp`](#timelapse) | **new!** дата й час на кадрах таймлапсу |
+| `[timelapse]` | [`delete_status_message`](#timelapse) | **new!** видаляти повідомлення про перебіг друку після відео |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** зменшення відео таймлапсу |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** кодування на відеоядрі Intel (VA-API) |
 | `[timelapse]` | [`final_frame`](#timelapse) | **new!** додатковий кадр після друку із запаркованою головою |
@@ -219,6 +220,9 @@ host: http://localhost:8080/?action=stream
 #timestamp: true
 #   new! Дата й час у правому нижньому куті кожного кадру таймлапсу, тож у відео видно, коли що друкувалося.
 #   Для MJPEG-камер (type: mjpeg). За замовчуванням: true.
+#delete_status_message: false
+#   new! Видаляти повідомлення про перебіг друку («Finished printing» з фото), щойно відео таймлапсу з'явилося
+#   в чаті, щоб чат закінчувався відео. Якщо відео не надіслано, повідомлення лишається. За замовчуванням: false.
 #send_finished_lapse: true
 #   Надсилати готове відео в чат. За замовчуванням: true.
 #after_lapse_gcode:

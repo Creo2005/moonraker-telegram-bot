@@ -38,6 +38,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[bot]` | [`max_upload_file_size`](#bot) | **new!** Telegram upload limit; bigger time-lapses are re-encoded to fit |
 | `[camera]` | [`timestamp`](#camera) | **new!** date and time on chat photos |
 | `[timelapse]` | [`timestamp`](#timelapse) | **new!** date and time on time-lapse frames |
+| `[timelapse]` | [`delete_status_message`](#timelapse) | **new!** delete the print status message after the time-lapse is sent |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** downscale the time-lapse video |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** encode on an Intel GPU (VA-API) |
 | `[timelapse]` | [`final_frame`](#timelapse) | **new!** extra frame after the print, with the head parked |
@@ -219,6 +220,9 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #timestamp: true
 #   new! Date and time in the bottom right corner of every time-lapse frame, so the video shows when each moment
 #   was printed. MJPEG cameras (type: mjpeg). Default: true.
+#delete_status_message: false
+#   new! Delete the print status message ("Finished printing" with the photo) once the time-lapse video is in the
+#   chat, so the chat ends with the video. The message is kept if the video was not sent. Default: false.
 #send_finished_lapse: true
 #   Send the finished video to the chat. Default: true.
 #after_lapse_gcode:

@@ -347,6 +347,7 @@ class TimelapseConfig(ConfigHelper):
         "final_frame",
         "final_frame_position",
         "timestamp",
+        "delete_status_message",
     ]
 
     def _parse_xy(self, value: str) -> "Optional[Tuple[float, float]]":
@@ -388,6 +389,8 @@ class TimelapseConfig(ConfigHelper):
         self.hardware_encoding: str = self._get_str("hardware_encoding", default="auto", allowed_values=["auto", "off"])
         # date and time on every time-lapse frame (MJPEG cameras)
         self.timestamp: bool = self._get_boolean("timestamp", default=True)
+        # delete the print status message once the time-lapse video is in the chat
+        self.delete_status_message: bool = self._get_boolean("delete_status_message", default=False)
 
         self._init_paths()
 

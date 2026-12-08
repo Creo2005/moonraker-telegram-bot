@@ -3,6 +3,7 @@ import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import gc
 import logging
+from typing import Awaitable, Callable, Optional
 
 from apscheduler.schedulers.base import BaseScheduler  # type: ignore
 from telegram import Bot, Message
@@ -54,6 +55,8 @@ class Timelapse:
         self._final_frame_taken: bool = False
         self._gcode_name: str = ""  # file of the running time-lapse, kept if end-gcode clears it
         self._final_watch_task = None
+        # called after the video is sent to the chat (set in main.py)
+        self.on_lapse_sent: Optional[Callable[[], Awaitable[None]]] = None
 
         self._silent_progress: bool = config.telegram_ui.silent_progress
 
@@ -298,6 +301,11 @@ class Timelapse:
                     except BadRequest as badreq:
                         logger.warning("Failed deleting message \n%s", badreq)
                     sent = True
+                    if self.on_lapse_sent is not None:
+                        try:
+                            await self.on_lapse_sent()
+                        except Exception as del_ex:  # pylint: disable=W0703
+                            logger.warning("Failed after sending the time-lapse: %s", del_ex)
             else:
                 await info_mess.edit_text(text="Time-lapse creation finished")
 

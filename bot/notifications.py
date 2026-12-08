@@ -76,6 +76,8 @@ class Notifier:
         self._last_tgnotify_status: str = ""
 
         self._status_message: Optional[Message] = None
+        self._finished_status_message: Optional[Message] = None  # status of the last finished print
+        self._delete_status_after_lapse: bool = config.timelapse.delete_status_message
         self._bzz_mess_id: int = 0
         self._groups_status_mesages: Dict[int, Message] = {}
 
@@ -337,12 +339,33 @@ class Notifier:
             replace_existing=False,
         )
 
+    async def delete_finished_status(self) -> None:
+        """Delete the status message of the finished print ([timelapse] delete_status_message)."""
+        if not self._delete_status_after_lapse:
+            return
+        # the "Finished printing" update may still be on its way; deleting the message before it lands would make
+        # the bot send the status again as a new message
+        for _ in range(60):
+            if self._status_message is None:
+                break
+            await asyncio.sleep(1)
+        message = self._finished_status_message
+        self._finished_status_message = None
+        if message is None:
+            return
+        try:
+            await self._bot.delete_message(self._chat_id, message.message_id)
+        except BadRequest as badreq:
+            logger.warning("Failed deleting the status message of the finished print\n%s", badreq)
+
     async def reset_notifications(self) -> None:
         self._last_percent = 0
         self._last_height = 0
         self._klippy.printing_duration = 0
         self._last_m117_status = ""
         self._last_tgnotify_status = ""
+        # kept so that it can be deleted once the time-lapse is sent; None at the start of a new print
+        self._finished_status_message = self._status_message
         self._status_message = None
         self._groups_status_mesages = {}
         if self._bzz_mess_id != 0:
