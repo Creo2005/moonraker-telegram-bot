@@ -4,6 +4,13 @@ Releases of the [Creo2005 fork](https://github.com/Creo2005/moonraker-telegram-b
 automatically from [Conventional Commits](https://www.conventionalcommits.org/); changes of the original bot up to 2.1.0
 are in [changes.md](changes.md).
 
+## [2.4.0](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.3.0...v2.4.0) (2026-12-08)
+
+
+### Features
+
+* **timelapse:** keep the full-size video on the host when it is too big for Telegram ([2116e16](https://github.com/Creo2005/moonraker-telegram-bot/commit/2116e16e9ab201bd0872a6d2bf7abe3d948ed346))
+
 ## [2.3.0](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.2.0...v2.3.0) (2026-12-08)
 
 
