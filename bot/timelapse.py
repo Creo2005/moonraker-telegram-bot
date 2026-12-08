@@ -352,6 +352,10 @@ class Timelapse:
             # keep the video only if it exists nowhere else (not sent, not copied) or a macro still needs it
             keep_video = bool(self._after_lapse_gcode) or (not sent and not self._camera.copies_to_ready_dir)
             self._camera.finish_lapse(lapse_filename, keep_video=keep_video)
+            try:
+                await asyncio.get_running_loop().run_in_executor(None, self._camera.prune_saved_videos)
+            except Exception as prune_ex:  # pylint: disable=W0703
+                logger.warning("Failed to remove old saved time-lapses: %s", prune_ex)
         except Exception as ex:
             logger.warning("Failed to send time-lapse to telegram bot: %s", ex)
             text = f"Failed to send time-lapse to telegram bot: {str(ex)}"

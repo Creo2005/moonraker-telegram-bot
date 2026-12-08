@@ -96,6 +96,10 @@ delete_status_message: false
 # Folder for the full-size video when it is bigger than max_upload_file_size, e.g. ~/printer_data/timelapse.
 # Default: empty (not saved)
 save_oversized_dir:
+# Delete saved videos (copy_finished_timelapse_dir, save_oversized_dir) older than N days / beyond N MB per folder.
+# The newest one is always kept. Default: 0 (off)
+saved_videos_keep_days: 0
+saved_videos_max_size: 0
 ```
 
 > **Why 50 MB.** This is the Telegram limit for bots, not for groups or channels. A person can send a file of up to 2 GB

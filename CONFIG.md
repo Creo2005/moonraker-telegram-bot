@@ -39,6 +39,7 @@ sudo systemctl restart moonraker-telegram-bot
 | `[camera]` | [`timestamp`](#camera) | **new!** date and time on chat photos |
 | `[timelapse]` | [`timestamp`](#timelapse) | **new!** date and time on time-lapse frames |
 | `[timelapse]` | [`save_oversized_dir`](#timelapse) | **new!** keep the full-size video on the host when it is bigger than the Telegram limit |
+| `[timelapse]` | [`saved_videos_keep_days`, `saved_videos_max_size`](#timelapse) | **new!** delete old saved videos by age or folder size |
 | `[timelapse]` | [`delete_status_message`](#timelapse) | **new!** delete the print status message after the time-lapse is sent |
 | `[timelapse]` | [`video_width`](#timelapse) | **new!** downscale the time-lapse video |
 | `[timelapse]` | [`hardware_encoding`](#timelapse) | **new!** encode on an Intel GPU (VA-API) |
@@ -190,6 +191,12 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #   ~/printer_data/timelapse (with moonraker-timelapse installed, Fluidd/Mainsail show this folder and can download
 #   from it). The copy is made before the video is shrunk to fit Telegram, and the chat caption shows where it is.
 #   Default: empty (not saved).
+#saved_videos_keep_days: 0
+#saved_videos_max_size: 0
+#   new! Clean-up of the videos the bot saves in copy_finished_timelapse_dir and save_oversized_dir: delete videos
+#   older than this many days, and/or delete the oldest ones until each folder is at most this many MB. The newest
+#   video is always kept, only .mp4 files are touched. Checked when the bot starts and after every time-lapse.
+#   Default: 0 (off, nothing is deleted).
 #cleanup: true
 #   changed! Remove frames and the video when they are no longer needed. In the fork this also happens when the video
 #   is too big for Telegram, sending is disabled or the print ends with an error; the video is kept only if it exists

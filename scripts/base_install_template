@@ -30,6 +30,8 @@ type: mjpeg
 #timestamp: true
 #delete_status_message: false
 #save_oversized_dir: ~/printer_data/timelapse
+#saved_videos_keep_days: 30
+#saved_videos_max_size: 2000
 
 #[telegram_ui]
 #klippy_ready_message: false

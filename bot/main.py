@@ -191,6 +191,7 @@ async def status(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
 async def check_unfinished_lapses(bot: telegram.Bot):
     try:
         cameraWrap.purge_stale_lapses()
+        cameraWrap.prune_saved_videos()
     except Exception as ex:
         logger.warning("Failed to purge stale time-lapses: %s", ex)
     files = cameraWrap.detect_unfinished_lapses()

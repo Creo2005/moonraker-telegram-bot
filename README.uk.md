@@ -96,6 +96,10 @@ delete_status_message: false
 # Папка для повнорозмірного відео, якщо воно більше за max_upload_file_size, напр. ~/printer_data/timelapse.
 # За замовчуванням: порожньо (не зберігати)
 save_oversized_dir:
+# Видаляти збережені відео (copy_finished_timelapse_dir, save_oversized_dir), старші за N днів / понад N МБ на папку.
+# Найновіше лишається завжди. За замовчуванням: 0 (вимкнено)
+saved_videos_keep_days: 0
+saved_videos_max_size: 0
 ```
 
 > **Звідки 50 МБ.** Це ліміт Telegram для ботів, а не для груп чи каналів. Людина може надіслати в групу файл до 2 ГБ

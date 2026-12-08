@@ -170,6 +170,9 @@ class Camera:
         self._base_dir: str = config.timelapse.base_dir
         self._lapse_name: str = ""  # fixed for the whole print once the first frame is taken
         self._ready_dir: str = config.timelapse.ready_dir
+        self._oversized_dir: str = config.timelapse.oversized_dir
+        self._saved_keep_days: int = config.timelapse.saved_videos_keep_days
+        self._saved_max_size_mb: int = config.timelapse.saved_videos_max_size
         self._cleanup: bool = config.timelapse.cleanup
         self._lapse_video_width: int = config.timelapse.video_width
         self._vaapi_device: str = "/dev/dri/renderD128"
@@ -684,6 +687,8 @@ class Camera:
 
         with open(video_filepath, "rb") as fh:
             video_bytes = fh.read()
+        if self._ready_dir and not os.path.isdir(self._ready_dir):
+            logger.warning("copy_finished_timelapse_dir %s does not exist, the time-lapse is not copied", self._ready_dir)
         if self._ready_dir and os.path.isdir(self._ready_dir):
             asyncio.run_coroutine_threadsafe(info_mess.edit_text(text="Copy lapse to target ditectory"), loop).result()
             target_video_file = f"{self._ready_dir}/{printing_filename}.mp4"
@@ -858,6 +863,43 @@ class Camera:
                 item.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
             lapse_dir.rmdir()
+
+    def prune_saved_videos(self) -> None:
+        """Delete old videos in copy_finished_timelapse_dir and save_oversized_dir.
+
+        saved_videos_keep_days removes videos older than that many days, saved_videos_max_size (MB) removes the oldest
+        ones until the folder fits. The newest video is always kept. Only .mp4 files are touched.
+        """
+        if self._saved_keep_days <= 0 and self._saved_max_size_mb <= 0:
+            return
+        folders = {Path(d).expanduser().resolve() for d in (self._ready_dir, self._oversized_dir) if d}
+        now = time.time()
+        for folder in folders:
+            if not folder.is_dir():
+                continue
+            try:
+                videos = sorted((p for p in folder.rglob("*.mp4") if p.is_file()), key=lambda p: p.stat().st_mtime)
+            except OSError as ex:
+                logger.warning("Can't list saved videos in %s: %s", folder, ex)
+                continue
+            keep_newest = videos[-1:] if videos else []
+            doomed = []
+            if self._saved_keep_days > 0:
+                doomed += [p for p in videos if now - p.stat().st_mtime > self._saved_keep_days * 86400]
+            if self._saved_max_size_mb > 0:
+                rest = [p for p in videos if p not in doomed]
+                total = sum(p.stat().st_size for p in rest)
+                for video in rest:
+                    if total <= self._saved_max_size_mb * 1024 * 1024:
+                        break
+                    doomed.append(video)
+                    total -= video.stat().st_size
+            for video in doomed:
+                if video in keep_newest:
+                    continue
+                logger.info("Removing old saved time-lapse %s", video)
+                with contextlib.suppress(OSError):
+                    video.unlink()
 
     def purge_stale_lapses(self, max_age_hours: int = 24) -> None:
         """Remove leftovers of time-lapses untouched for a day (crashes, errors, power loss)."""

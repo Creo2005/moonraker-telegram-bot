@@ -329,6 +329,8 @@ class TimelapseConfig(ConfigHelper):
         "basedir",
         "copy_finished_timelapse_dir",
         "save_oversized_dir",
+        "saved_videos_keep_days",
+        "saved_videos_max_size",
         "cleanup",
         "manual_mode",
         "height",
@@ -368,6 +370,9 @@ class TimelapseConfig(ConfigHelper):
         self.ready_dir: str = self._get_str("copy_finished_timelapse_dir", default="")
         # full-size copy of videos bigger than the Telegram limit, before they are shrunk to fit
         self.oversized_dir: str = self._get_str("save_oversized_dir", default="")
+        # clean-up of copy_finished_timelapse_dir and save_oversized_dir, 0 = off
+        self.saved_videos_keep_days: int = self._get_int("saved_videos_keep_days", default=0, min_value=0)
+        self.saved_videos_max_size: int = self._get_int("saved_videos_max_size", default=0, min_value=0)
         self.cleanup: bool = self._get_boolean("cleanup", default=True)
         self.height: float = self._get_float("height", default=0.0, min_value=0.0)
         self.interval: int = self._get_int("time", default=0, min_value=0)
