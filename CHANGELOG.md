@@ -4,6 +4,13 @@ Releases of the [Creo2005 fork](https://github.com/Creo2005/moonraker-telegram-b
 automatically from [Conventional Commits](https://www.conventionalcommits.org/); changes of the original bot up to 2.1.0
 are in [changes.md](changes.md).
 
+## [2.3.0](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.2.0...v2.3.0) (2026-12-08)
+
+
+### Features
+
+* **timelapse:** delete the print status message after the time-lapse is sent ([1b9ac92](https://github.com/Creo2005/moonraker-telegram-bot/commit/1b9ac928617a6fb214df96c87a7ebb6070f9be53))
+
 ## [2.2.0](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.1.0...v2.2.0) (2026-12-04)
 
 First release of the fork. All options are described in [CONFIG.md](CONFIG.md).
