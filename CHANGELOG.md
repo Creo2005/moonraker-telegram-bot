@@ -4,6 +4,13 @@ Releases of the [Creo2005 fork](https://github.com/Creo2005/moonraker-telegram-b
 automatically from [Conventional Commits](https://www.conventionalcommits.org/); changes of the original bot up to 2.1.0
 are in [changes.md](changes.md).
 
+## [2.5.1](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.5.0...v2.5.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **timelapse:** take the final frame at final_frame_position in time ([075eea3](https://github.com/Creo2005/moonraker-telegram-bot/commit/075eea38cf2cb0dddaf282b815d7c9ef76fc2b54))
+
 ## [2.5.0](https://github.com/Creo2005/moonraker-telegram-bot/compare/v2.4.0...v2.5.0) (2026-12-08)
 
 
