@@ -111,7 +111,7 @@ saved_videos_max_size: 0
 ### Final frame at the park position
 
 If your end-gcode does more after parking (for example lowers the bed or moves the head again), set the park position.
-Once the end of the file is reached, the bot watches the real head position and takes the final frame the moment the head
+Once the end-gcode is reached, the bot watches the real head position and takes the final frame the moment the head
 gets there. After that no more frames are taken for this print, so later moves don't end up in the video:
 
 ```ini
@@ -120,7 +120,22 @@ gets there. After that no more frames are taken for this print, so later moves d
 final_frame_position: 10,250
 ```
 
-Alternatively a macro can request the final frame itself: `RESPOND PREFIX=timelapse MSG=final_frame` (needs `[respond]`).
+> `G28 X0 Y0` does not move the head to 0,0: it stays at the endstops. In that case use `position_endstop` of
+> `[stepper_x]` and `[stepper_y]` from `printer.cfg`, e.g. `0,300`. If the head never reaches the position, the final
+> frame is taken after the end-gcode, and `telegram.log` says where the head stopped.
+
+Alternatively a macro can request the final frame itself (needs `[respond]`). This is the better choice if the end macro
+switches the light off: `G4` and `M400` hold the macro until the frame is taken.
+
+```ini
+[gcode_macro PRINT_END]
+gcode:
+    # ... park the head ...
+    RESPOND PREFIX=timelapse MSG=final_frame
+    G4 P2000
+    M400
+    # ... lower the bed, light off ...
+```
 
 ### GPU encoding (Intel, VA-API)
 

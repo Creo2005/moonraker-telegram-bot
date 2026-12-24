@@ -1,11 +1,10 @@
 import asyncio
-import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import gc
 import logging
 from pathlib import Path
 import shutil
-from typing import Awaitable, Callable, Optional
+from typing import Awaitable, Callable, Optional, Tuple
 
 from apscheduler.schedulers.base import BaseScheduler  # type: ignore
 from telegram import Bot, Message
@@ -54,10 +53,10 @@ class Timelapse:
         self._oversized_dir: str = config.timelapse.oversized_dir
         self._after_photo_gcode: str = config.timelapse.after_photo_gcode
         self._final_frame: bool = config.timelapse.final_frame
-        self._final_frame_position = config.timelapse.final_frame_position
+        self._final_frame_position: Tuple[float, float] = config.timelapse.final_frame_position or ()  # type: ignore
         self._final_frame_taken: bool = False
         self._gcode_name: str = ""  # file of the running time-lapse, kept if end-gcode clears it
-        self._final_watch_task = None
+        self._final_watch_task: Optional[asyncio.Task] = None
         # called after the video is sent to the chat (set in main.py)
         self.on_lapse_sent: Optional[Callable[[], Awaitable[None]]] = None
 
@@ -306,7 +305,9 @@ class Timelapse:
                 await info_mess.edit_text(text="Uploading time-lapse")
 
                 if len(video_bytes) > max_bytes:
-                    await info_mess.edit_text(text=f"Telegram bots have a {self._max_upload_file_size}mb filesize restriction, please retrieve the timelapse from the configured folder\n{saved_full or video_path}")
+                    await info_mess.edit_text(
+                        text=f"Telegram bots have a {self._max_upload_file_size}mb filesize restriction, please retrieve the timelapse from the configured folder\n{saved_full or video_path}"
+                    )
                 else:
                     lapse_caption = f"time-lapse of {gcode_name}"
                     if self._camera.lapse_missed_frames > 0:
@@ -404,6 +405,28 @@ class Timelapse:
         logger.warning("Head did not reach the final frame position %s,%s in %s s", x, y, timeout)
         return False
 
+    async def _wait_park_or_stop(self, watch_task: asyncio.Task) -> None:
+        """Wait until the head reaches final_frame_position or all moves are finished; explain in the log why it was missed."""
+        motion_task = asyncio.get_running_loop().create_task(self._wait_motion_finished())
+        try:
+            await asyncio.wait({watch_task, motion_task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            motion_task.cancel()
+        if self._final_frame_taken:
+            return
+        try:
+            res = await self._klippy.make_request("GET", "/printer/objects/query?motion_report=live_position")
+            pos = res.json()["result"]["status"]["motion_report"]["live_position"]
+            stopped_at = f"{pos[0]:.1f},{pos[1]:.1f}"
+        except Exception as ex:
+            logger.debug("Failed to query head position: %s", ex)
+            stopped_at = "unknown"
+        logger.warning(
+            "The head did not reach final_frame_position %s,%s, it stopped at %s. The final frame is taken now, after the end-gcode",
+            *self._final_frame_position,
+            stopped_at,
+        )
+
     async def _take_final_frame(self) -> None:
         try:
             await self._wait_motion_finished()
@@ -418,7 +441,7 @@ class Timelapse:
         self._final_watch_task = None
 
     def watch_final_frame(self, progress: float) -> None:
-        """With final_frame_position set: once the end of the file is reached (end-gcode is running),
+        """With final_frame_position set: once the end-gcode is reached,
         watch the live head position and take the final frame the moment it reaches the park position."""
         if (
             self._enabled
@@ -427,7 +450,7 @@ class Timelapse:
             and self._running
             and not self._final_frame_taken
             and self._final_watch_task is None
-            and progress >= 0.999
+            and progress >= self._klippy.end_gcode_progress
         ):
             self._final_watch_task = asyncio.get_running_loop().create_task(self._final_frame_watcher())
 
@@ -454,9 +477,8 @@ class Timelapse:
 
         if final_frame and self._final_frame:
             if self._final_watch_task and not self._final_watch_task.done():
-                # the head is still on its way to the park position
-                with contextlib.suppress(Exception):
-                    await asyncio.wait_for(asyncio.shield(self._final_watch_task), timeout=60)
+                # the head is still on its way to the park position, or it stops somewhere else
+                await self._wait_park_or_stop(self._final_watch_task)
             self._stop_final_watch()
             if not self._final_frame_taken:
                 await self._take_final_frame()

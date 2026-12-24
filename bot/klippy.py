@@ -6,7 +6,7 @@ import logging
 import re
 import threading
 import time
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import urllib
 
 from PIL import Image
@@ -18,6 +18,20 @@ import orjson
 from configuration import ConfigWrapper
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_END_GCODE_PROGRESS = 0.999
+
+
+def end_gcode_progress(end_byte: Optional[int], size: Optional[int]) -> float:
+    """File progress from which the end-gcode may be running.
+
+    Slicers write their settings after the end-gcode, often much more than 0.1 % of the file, and while a macro such as
+    PRINT_END runs Klipper reports the position before its line. Moonraker knows where the last G/M command ends
+    (gcode_end_byte): start a little before it, because the end-gcode may consist of several commands."""
+    if not end_byte or not size or end_byte > size:
+        return DEFAULT_END_GCODE_PROGRESS
+    margin = min(4096.0, end_byte * 0.01)
+    return min((end_byte - margin) / size, DEFAULT_END_GCODE_PROGRESS)
 
 
 class PowerDevice:
@@ -125,6 +139,8 @@ class Klippy:
         self.file_estimated_time: float = 0.0
         self.file_print_start_time: float = 0.0
         self.vsd_progress: float = 0.0
+        # file progress (0..1) from which the end-gcode may be running
+        self.end_gcode_progress: float = DEFAULT_END_GCODE_PROGRESS
 
         self.filament_used: float = 0.0
         self.filament_total: float = 0.0
@@ -255,6 +271,7 @@ class Klippy:
         self.file_estimated_time = 0.0
         self.file_print_start_time = 0.0
         self.vsd_progress = 0.0
+        self.end_gcode_progress = DEFAULT_END_GCODE_PROGRESS
 
         self.filament_used = 0.0
         self.filament_total = 0.0
@@ -279,6 +296,7 @@ class Klippy:
         self._printing_filename = new_value
         self.file_estimated_time = resp["estimated_time"] if resp.get("estimated_time") else 0.0
         self.file_print_start_time = resp["print_start_time"] if resp.get("print_start_time") else time.time()
+        self.end_gcode_progress = end_gcode_progress(resp.get("gcode_end_byte"), resp.get("size"))
         self.filament_total = resp["filament_total"] if "filament_total" in resp else 0.0
         self.filament_weight = resp["filament_weight_total"] if "filament_weight_total" in resp else 0.0
 

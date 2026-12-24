@@ -93,8 +93,8 @@ chat_id: 0
 #   bitrate so that it fits. Default: 50 with api.telegram.org (the Telegram limit for bots, setting more is pointless),
 #   2000 with a custom api_url.
 #light_device:
-#   Moonraker power device that switches the printer/chamber light. The bot turns it on for photos, videos and
-#   time-lapse frames. Default: none.
+#   Moonraker power device that switches the printer/chamber light. The bot can turn it on for photos, videos
+#   and time-lapse frames, see light_control_timeout in [camera]. Default: none.
 #power_device:
 #   Moonraker power device of the printer, for the /power command and the power button. Default: none.
 #services: klipper, moonraker
@@ -151,7 +151,8 @@ host: http://localhost:8080/?action=stream
 #   Frame buffer for /video with opencv/ffmpeg types. Increase if videos come out shorter than video_duration
 #   and you have free RAM. Default: 2.
 #light_control_timeout: 0
-#   Seconds to wait after switching the light on before taking a photo, so the camera can adjust. Default: 0.
+#   If light_device is off, switch it on for the shot and wait this many seconds, so the camera can adjust; then
+#   switch it off again. Default: 0 (the bot does not touch the light).
 #picture_quality: high
 #   JPEG quality of photos: high (95) or low (65). Default: high.
 ```
@@ -228,7 +229,9 @@ Optional; without this section there are no time-lapses. Can also be changed at 
 #final_frame_position:
 #   new! X,Y of your park position, e.g. 10,250. If set (and final_frame is true), the final frame is taken
 #   the moment the head reaches it, before any later end-gcode moves such as lowering the bed. After that no more
-#   frames are taken for this print.
+#   frames are taken for this print. After "G28 X0 Y0" the head stays at the endstops, not at 0,0: use
+#   position_endstop of [stepper_x] and [stepper_y] from printer.cfg. If the head never gets there, the frame is
+#   taken after the end-gcode and the log says where the head stopped.
 #   Default: empty (frame when the printer has fully stopped).
 #timestamp: true
 #   new! Date and time in the bottom right corner of every time-lapse frame, so the video shows when each moment
